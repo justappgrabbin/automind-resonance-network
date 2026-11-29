@@ -139,6 +139,31 @@ class Store:
                     message TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS personal_profiles (
+                    resident_id TEXT PRIMARY KEY REFERENCES residents(id),
+                    payload_json TEXT NOT NULL, updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS endeavors (
+                    id TEXT PRIMARY KEY, resident_id TEXT NOT NULL REFERENCES residents(id),
+                    title TEXT NOT NULL, domain TEXT NOT NULL, status TEXT NOT NULL,
+                    payload_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS knowledge_documents (
+                    id TEXT PRIMARY KEY, resident_id TEXT NOT NULL REFERENCES residents(id),
+                    title TEXT NOT NULL, source_name TEXT NOT NULL, media_type TEXT NOT NULL,
+                    sha256 TEXT NOT NULL, text TEXT NOT NULL, extraction_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS knowledge_chunks (
+                    id TEXT PRIMARY KEY, document_id TEXT NOT NULL REFERENCES knowledge_documents(id),
+                    sequence INTEGER NOT NULL, text TEXT NOT NULL,
+                    UNIQUE(document_id, sequence)
+                );
+                CREATE TABLE IF NOT EXISTS coach_sessions (
+                    id TEXT PRIMARY KEY, resident_id TEXT NOT NULL REFERENCES residents(id),
+                    skill TEXT NOT NULL, answers_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+                );
                 """
             )
 
@@ -499,6 +524,96 @@ class Store:
                 (value["id"], pod_id, resident_id, text, value["created_at"]),
             )
         return next(item for item in self.list_pod_messages(pod_id) if item["id"] == value["id"])
+
+    def personal_profile(self, resident_id: str) -> dict:
+        self.get_resident(resident_id)
+        with self.connect() as db:
+            row = db.execute("SELECT * FROM personal_profiles WHERE resident_id=?", (resident_id,)).fetchone()
+        return loads(row["payload_json"]) if row else {}
+
+    def save_personal_profile(self, resident_id: str, payload: dict) -> dict:
+        self.get_resident(resident_id)
+        timestamp = now()
+        with self.connect() as db:
+            db.execute("INSERT INTO personal_profiles VALUES(?,?,?) ON CONFLICT(resident_id) DO UPDATE SET payload_json=excluded.payload_json,updated_at=excluded.updated_at",
+                       (resident_id, dumps(payload), timestamp))
+        return {"profile": payload, "updated_at": timestamp}
+
+    def create_endeavor(self, resident_id: str, value: dict) -> dict:
+        self.get_resident(resident_id)
+        timestamp = now()
+        item = {"id": uuid.uuid4().hex, "resident_id": resident_id,
+                "title": str(value.get("title", "")).strip(), "domain": str(value.get("domain", "project")).strip(),
+                "status": str(value.get("status", "exploring")).strip(), "purpose": str(value.get("purpose", "")).strip(),
+                "next_action": str(value.get("next_action", "")).strip(), "milestone": str(value.get("milestone", "")).strip(),
+                "collaborators": str(value.get("collaborators", "")).strip(), "review_date": str(value.get("review_date", "")).strip(),
+                "created_at": timestamp, "updated_at": timestamp}
+        if not item["title"]:
+            raise ValueError("Endeavor title is required")
+        with self.connect() as db:
+            db.execute("INSERT INTO endeavors VALUES(?,?,?,?,?,?,?,?)", (item["id"], resident_id, item["title"], item["domain"], item["status"], dumps(item), timestamp, timestamp))
+        return item
+
+    def list_endeavors(self, resident_id: str) -> list[dict]:
+        self.get_resident(resident_id)
+        with self.connect() as db:
+            rows = db.execute("SELECT payload_json FROM endeavors WHERE resident_id=? ORDER BY updated_at DESC", (resident_id,)).fetchall()
+        return [loads(row[0]) for row in rows]
+
+    def update_endeavor(self, endeavor_id: str, value: dict) -> dict:
+        with self.connect() as db:
+            row = db.execute("SELECT payload_json FROM endeavors WHERE id=?", (endeavor_id,)).fetchone()
+            if not row:
+                raise KeyError("Endeavor not found")
+            item = loads(row[0]); item.update({key: str(val).strip() for key, val in value.items() if key in {"status", "next_action", "milestone", "review_date", "purpose", "collaborators"}})
+            item["updated_at"] = now()
+            db.execute("UPDATE endeavors SET status=?,payload_json=?,updated_at=? WHERE id=?", (item["status"], dumps(item), item["updated_at"], endeavor_id))
+        return item
+
+    def create_knowledge_document(self, resident_id: str, title: str, source_name: str, media_type: str,
+                                  sha256: str, text: str, pieces: list[str], extraction: dict) -> dict:
+        document_id = uuid.uuid4().hex
+        with self.connect() as db:
+            db.execute("INSERT INTO knowledge_documents VALUES(?,?,?,?,?,?,?,?,?)",
+                       (document_id, resident_id, title, source_name, media_type, sha256, text, dumps(extraction), now()))
+            for index, piece in enumerate(pieces):
+                db.execute("INSERT INTO knowledge_chunks VALUES(?,?,?,?)", (uuid.uuid4().hex, document_id, index, piece))
+        return self.get_knowledge_document(document_id)
+
+    def get_knowledge_document(self, document_id: str) -> dict:
+        with self.connect() as db:
+            row = db.execute("SELECT * FROM knowledge_documents WHERE id=?", (document_id,)).fetchone()
+            if not row:
+                raise KeyError("Knowledge document not found")
+            item = dict(row); item["extraction"] = loads(item.pop("extraction_json")); item["text"] = ""
+            item["chunk_count"] = db.execute("SELECT COUNT(*) FROM knowledge_chunks WHERE document_id=?", (document_id,)).fetchone()[0]
+            return item
+
+    def list_knowledge_documents(self, resident_id: str) -> list[dict]:
+        self.get_resident(resident_id)
+        with self.connect() as db:
+            rows = db.execute("SELECT id FROM knowledge_documents WHERE resident_id=? ORDER BY created_at DESC", (resident_id,)).fetchall()
+        return [self.get_knowledge_document(row[0]) for row in rows]
+
+    def list_knowledge_chunks(self, document_id: str) -> list[dict]:
+        with self.connect() as db:
+            return [dict(row) for row in db.execute("SELECT * FROM knowledge_chunks WHERE document_id=? ORDER BY sequence", (document_id,)).fetchall()]
+
+    def save_coach_session(self, resident_id: str, skill: str, answers: dict) -> dict:
+        self.get_resident(resident_id)
+        timestamp = now(); session_id = uuid.uuid4().hex
+        with self.connect() as db:
+            db.execute("INSERT INTO coach_sessions VALUES(?,?,?,?,?,?)", (session_id, resident_id, skill, dumps(answers), timestamp, timestamp))
+        return {"id": session_id, "resident_id": resident_id, "skill": skill, "answers": answers, "created_at": timestamp, "updated_at": timestamp}
+
+    def list_coach_sessions(self, resident_id: str) -> list[dict]:
+        self.get_resident(resident_id)
+        with self.connect() as db:
+            rows = db.execute("SELECT * FROM coach_sessions WHERE resident_id=? ORDER BY updated_at DESC", (resident_id,)).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row); item["answers"] = loads(item.pop("answers_json")); result.append(item)
+        return result
 
     def network(self) -> dict:
         residents = self.list_residents()
