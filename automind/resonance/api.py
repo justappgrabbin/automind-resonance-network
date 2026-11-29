@@ -1,4 +1,4 @@
-"""FastAPI entry point for AutoMind + Resonance Network r1.2."""
+"""FastAPI entry point for AutoMind + Resonance Network r1.3."""
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
@@ -32,7 +32,7 @@ async def lifespan(_: FastAPI):
     cultivation.stop()
 
 
-app = FastAPI(title="AutoMind Resonance Network", version="1.2", lifespan=lifespan)
+app = FastAPI(title="AutoMind Resonance Network", version="1.3", lifespan=lifespan)
 
 
 class ResidentInput(BaseModel):
@@ -93,6 +93,31 @@ class CultivationInput(BaseModel):
     sounding_board: str = Field(default="", max_length=200)
 
 
+class DailyLogInput(BaseModel):
+    log_date: str
+    resonance_score: int = Field(ge=0, le=4)
+    mood_score: int = Field(ge=0, le=4)
+    note: str = Field(default="", max_length=5000)
+    selected_tags: list[str] = Field(default_factory=list, max_length=15)
+
+
+class PodInput(BaseModel):
+    resident_id: str
+    name: str = Field(min_length=1, max_length=120)
+    description: str = Field(min_length=1, max_length=2000)
+    resonance_theme: str = Field(min_length=1, max_length=200)
+    guidance: str = Field(default="", max_length=2000)
+
+
+class PodMemberInput(BaseModel):
+    resident_id: str
+
+
+class PodMessageInput(BaseModel):
+    resident_id: str
+    message: str = Field(min_length=1, max_length=4000)
+
+
 def call(action):
     try:
         return action()
@@ -107,7 +132,7 @@ def call(action):
 @app.get("/api/status")
 def status():
     return {
-        "product": "AutoMind Resonance Network", "version": "r1.2",
+        "product": "AutoMind Resonance Network", "version": "r1.3",
         "upstream": "https://github.com/zjunlp/AutoMind.git", "source_commit": SOURCE_COMMIT,
         "automind_model_configured": live_model_configured("ideas"),
         "ideas_model_ready": live_model_configured("ideas"), "coder_model_ready": live_model_configured("coder"),
@@ -216,6 +241,51 @@ def save_cultivation(resident_id: str, input: CultivationInput):
 @app.post("/api/cultivation/{resident_id}/cycle")
 def cultivation_cycle(resident_id: str):
     return call(lambda: cultivation.run_cycle(resident_id, "manual-review"))
+
+
+@app.get("/api/logs/{resident_id}")
+def daily_logs(resident_id: str):
+    return call(lambda: {
+        "logs": store.list_daily_logs(resident_id),
+        "source": "resonance-network-knowledge",
+        "tags": ["clarity", "friction", "creativity", "connection", "renewal", "transformation", "balance", "insight", "flow", "resistance", "breakthrough", "harmony", "challenge", "growth", "peace"],
+    })
+
+
+@app.put("/api/logs/{resident_id}")
+def save_daily_log(resident_id: str, input: DailyLogInput):
+    def action():
+        log = store.save_daily_log(resident_id, input.model_dump())
+        cultivation.run_cycle(resident_id, "daily-check-in")
+        return {"log": log, "logs": store.list_daily_logs(resident_id)}
+    return call(action)
+
+
+@app.get("/api/pods")
+def pods():
+    return {"pods": store.list_pods(), "source": "resonance-network-knowledge", "storage": "local SQLite; no external app service called"}
+
+
+@app.post("/api/pods", status_code=201)
+def create_pod(input: PodInput):
+    value = input.model_dump()
+    resident_id = value.pop("resident_id")
+    return call(lambda: store.create_pod(resident_id, value))
+
+
+@app.post("/api/pods/{pod_id}/members")
+def join_pod(pod_id: str, input: PodMemberInput):
+    return call(lambda: store.join_pod(pod_id, input.resident_id))
+
+
+@app.get("/api/pods/{pod_id}/messages")
+def pod_messages(pod_id: str):
+    return call(lambda: {"messages": store.list_pod_messages(pod_id)})
+
+
+@app.post("/api/pods/{pod_id}/messages", status_code=201)
+def create_pod_message(pod_id: str, input: PodMessageInput):
+    return call(lambda: store.create_pod_message(pod_id, input.resident_id, input.message))
 
 
 @app.post("/api/sessions", status_code=201)

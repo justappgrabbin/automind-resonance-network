@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: automind-resonance:r1.2
+    image: automind-resonance:r1.3
     ports:
       - "${RESONANCE_PORT:-8000}:8000"
     environment:
