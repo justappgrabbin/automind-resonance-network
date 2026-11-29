@@ -35,5 +35,6 @@ fi
 if [ ! -d "$ROOT/sources/bazi-profile/engine/bazi-engineering/node_modules" ]; then
   npm ci --omit=dev --prefix "$ROOT/sources/bazi-profile/engine/bazi-engineering"
 fi
+python3 "$ROOT/scripts/restore_knowledge.py" "$ROOT"
 rm -rf "$WORK"
-printf '\nr1.2 source bootstrap complete. Run: bash start-resonance.sh\n'
+printf '\nr1.3 source bootstrap complete. Run: bash start-resonance.sh\n'
