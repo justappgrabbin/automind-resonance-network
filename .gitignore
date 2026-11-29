@@ -10,6 +10,8 @@ sources/*
 sources/resonance-network-knowledge/*
 !sources/resonance-network-knowledge/SOURCE.json
 !sources/resonance-network-knowledge/Knowledge.zip.base64
+!sources/resonance-network-knowledge/Knowledge.zip.base64.parts/
+!sources/resonance-network-knowledge/Knowledge.zip.base64.parts/*.txt
 mle-bench/
 automind/mlkg/
 automind/backend/

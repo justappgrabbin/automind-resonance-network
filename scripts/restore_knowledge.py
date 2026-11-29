@@ -15,8 +15,16 @@ EXPECTED_SHA256 = "871e7eaadeed57cb181c3ae71ed27cdd2ff511454b8bde27762cfab7fa9d8
 def restore(root: Path) -> None:
     source_root = root / "sources" / "resonance-network-knowledge"
     payload = source_root / "Knowledge.zip.base64"
+    parts = sorted((source_root / "Knowledge.zip.base64.parts").glob("*.txt"))
     destination = source_root / "Knowledge"
-    encoded = b"".join(payload.read_bytes().split())
+    if payload.exists():
+        encoded = b"".join(payload.read_bytes().split())
+    elif parts:
+        encoded = b"".join(
+            chunk for part in parts for chunk in part.read_bytes().split()
+        )
+    else:
+        raise RuntimeError("Knowledge payload is missing; no files were extracted")
     archive_bytes = base64.b64decode(encoded, validate=True)
     actual_sha256 = hashlib.sha256(archive_bytes).hexdigest()
     if actual_sha256 != EXPECTED_SHA256:
