@@ -162,6 +162,12 @@ class CultivationService:
         marker = f"## {protocol['anchor']}"
         section = life_os.split(marker, 1)[1].split("\n## Layer", 1)[0] if marker in life_os else ""
         ideas = self.store.list_ideas(resident["id"])
+        for log in self.store.list_daily_logs(resident["id"]):
+            if log.get("note"):
+                ideas.append({
+                    "id": f"daily-log-{log['id']}", "raw_text": log["note"],
+                    "created_at": log["updated_at"],
+                })
         for key in ("north_star", "quarter_goal", "current_pattern", "risk_signal"):
             if profile.get(key):
                 ideas.append({"id": f"profile-{key}", "raw_text": profile[key], "created_at": profile["updated_at"]})
