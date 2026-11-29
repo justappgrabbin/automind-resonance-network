@@ -1,4 +1,4 @@
-const state = { status:null, residents:[], predictions:[], network:{nodes:[],edges:[]}, models:{}, sources:{}, view:'network', selectedResident:null, cultivationResident:null, cultivation:null, play:null };
+const state = { status:null, residents:[], predictions:[], network:{nodes:[],edges:[]}, models:{}, sources:{}, view:'network', selectedResident:null, cultivationResident:null, cultivation:null, dailyResident:null, logs:[], dailyTags:['clarity','friction','creativity','connection','renewal','transformation','balance','insight','flow','resistance','breakthrough','harmony','challenge','growth','peace'], selectedDailyTags:new Set(), pods:[], selectedPodId:null, podMessages:[], play:null };
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -13,20 +13,21 @@ async function api(path, options={}){
 function post(path,body){return api(path,{method:'POST',body:JSON.stringify(body)});}
 function switchView(name){
   state.view=name;
-  for(const view of ['network','ideas','cultivation','experiments']){
+  for(const view of ['network','ideas','daily','cultivation','experiments']){
     const section=$(`#${view}View`); section.hidden=view!==name; section.classList.toggle('active',view===name);
   }
   $$('[data-view-target]').forEach(button=>button.classList.toggle('active',button.dataset.viewTarget===name));
   if(name==='cultivation')refreshCultivation().catch(error=>toast(error.message));
+  if(name==='daily')refreshDaily().catch(error=>toast(error.message));
   window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
 }
 async function refresh(){
-  const [status,residents,predictions,network,modelData,sourceData]=await Promise.all([
-    api('/api/status'),api('/api/residents'),api('/api/predictions'),api('/api/network'),api('/api/models'),api('/api/sources')
+  const [status,residents,predictions,network,modelData,sourceData,podData]=await Promise.all([
+    api('/api/status'),api('/api/residents'),api('/api/predictions'),api('/api/network'),api('/api/models'),api('/api/sources'),api('/api/pods')
   ]);
-  Object.assign(state,{status,residents:residents.residents,predictions:predictions.predictions,network,models:modelData.models,sources:sourceData.sources});
-  renderStatus();renderModels();renderSources();renderResidents();renderNetwork();renderPredictions();renderExperiences();
-  await refreshCultivation();
+  Object.assign(state,{status,residents:residents.residents,predictions:predictions.predictions,network,models:modelData.models,sources:sourceData.sources,pods:podData.pods});
+  renderStatus();renderModels();renderSources();renderResidents();renderNetwork();renderPredictions();renderExperiences();renderDaily();renderPods();
+  await Promise.all([refreshCultivation(),refreshDaily(),refreshPods()]);
 }
 function renderStatus(){
   const ideasReady=state.status.ideas_model_ready,coderReady=state.status.coder_model_ready;
@@ -91,10 +92,14 @@ function renderResidents(){
   $('#ideaResident').innerHTML=residentOptions()||'<option value="">Add a resident first</option>';
   $('#experimentResident').innerHTML=residentOptions(true)||'<option value="all">All residents</option>';
   $('#cultivationResident').innerHTML=residentOptions()||'<option value="">Add a resident first</option>';
+  $('#dailyResident').innerHTML=residentOptions()||'<option value="">Add a resident first</option>';
   if(state.residents.some(r=>r.id===previous)) $('#ideaResident').value=previous;
   const requested=state.cultivationResident||state.selectedResident||$('#cultivationResident').value;
   state.cultivationResident=state.residents.some(r=>r.id===requested)?requested:(state.residents[0]?.id||null);
   if(state.cultivationResident)$('#cultivationResident').value=state.cultivationResident;
+  const dailyRequested=state.dailyResident||state.selectedResident||$('#dailyResident').value;
+  state.dailyResident=state.residents.some(r=>r.id===dailyRequested)?dailyRequested:(state.residents[0]?.id||null);
+  if(state.dailyResident)$('#dailyResident').value=state.dailyResident;
 }
 function svgElement(name,attributes={}){const el=document.createElementNS('http://www.w3.org/2000/svg',name);for(const [key,value] of Object.entries(attributes))el.setAttribute(key,value);return el;}
 function renderNetwork(){
@@ -179,6 +184,65 @@ function renderCultivation(){
   $('#cultivationLayers').innerHTML=data.layers.map(layer=>`<article class="layer-row${layer.layer===activeLayer?' active':''}"><span class="layer-number">0${layer.layer}</span><div><h3>${esc(layer.name)}</h3><p>${esc(layer.title)}</p></div><span class="status">${layer.layer===activeLayer?'Current':'Available'}</span></article>`).join('');
   $('#cultivationCycles').innerHTML=data.cycles.length?data.cycles.map(cycle=>{const decision=cycle.decision||{};const provenance=decision.source_provenance;return `<article class="cycle-row"><div class="cycle-meta"><span class="status ${cycle.status==='experience_prerecorded'?'supported':''}">${esc(cycle.status.replaceAll('_',' '))}</span><p class="prediction-meta">${esc(cycle.trigger_source)} · ${esc(cycle.created_at)}</p></div><div><p>${esc(decision.reason||'Review recorded.')}</p><p class="prediction-meta">Layer ${esc(cycle.layer??'—')} · dose ${esc(cycle.dose??'—')}${provenance?` · evidence ${provenance.evidence_verified?'verified':'not verified'} · Cabinet ${esc((provenance.decision_cabinet_knowledge_ids||[]).length)} · Sage ${esc(provenance.sage_coach_skill||'none')}`:''}</p></div></article>`;}).join(''):'<div class="empty-inline"><p>No autonomous decisions yet. Saving an enabled profile starts the first review.</p></div>';
 }
+function localDateValue(){const now=new Date();now.setMinutes(now.getMinutes()-now.getTimezoneOffset());return now.toISOString().slice(0,10);}
+function renderDailyTags(){
+  $('#dailyTagList').innerHTML=state.dailyTags.map(tag=>`<button class="tag-button${state.selectedDailyTags.has(tag)?' selected':''}" type="button" data-daily-tag="${esc(tag)}" aria-pressed="${state.selectedDailyTags.has(tag)}">${esc(tag)}</button>`).join('');
+  $$('[data-daily-tag]').forEach(button=>button.addEventListener('click',()=>{
+    const tag=button.dataset.dailyTag;
+    if(state.selectedDailyTags.has(tag))state.selectedDailyTags.delete(tag);else state.selectedDailyTags.add(tag);
+    renderDailyTags();
+  }));
+}
+function populateDailyForm(){
+  if(!$('#dailyLogDate').value)$('#dailyLogDate').value=localDateValue();
+  const log=state.logs.find(item=>item.log_date===$('#dailyLogDate').value);
+  $('#resonanceScore').value=String(log?.resonance_score??2);$('#moodScore').value=String(log?.mood_score??2);
+  $('#resonanceScoreValue').textContent=`${log?.resonance_score??2} / 4`;$('#moodScoreValue').textContent=`${log?.mood_score??2} / 4`;
+  $('#dailyNote').value=log?.note||'';state.selectedDailyTags=new Set(log?.selected_tags||[]);
+  $('#dailySaveState').textContent=log?'Saved record · editing':'New record';
+  renderDailyTags();
+}
+function renderDaily(){
+  const hasResident=Boolean(state.dailyResident);$('#dailyEmpty').hidden=hasResident;$('#dailyContent').hidden=!hasResident;
+  if(!hasResident)return;
+  $('#dailyLogCount').textContent=`${state.logs.length} record${state.logs.length===1?'':'s'}`;
+  $('#dailyLogHistory').innerHTML=state.logs.length?state.logs.map(log=>`<article class="daily-log-row"><div class="daily-log-top"><div><p class="index-label">${esc(log.log_date)}</p><h3>Resonance ${esc(log.resonance_score)} / 4 · Mood ${esc(log.mood_score)} / 4</h3></div><button class="text-action" type="button" data-log-date="${esc(log.log_date)}">Edit</button></div>${log.note?`<p class="daily-log-note">${esc(log.note)}</p>`:'<p class="daily-log-note muted">No reflection note recorded.</p>'}${log.selected_tags.length?`<div class="log-tag-list">${log.selected_tags.map(tag=>`<span>${esc(tag)}</span>`).join('')}</div>`:''}<p class="prediction-meta">Created ${esc(log.created_at)} · updated ${esc(log.updated_at)}</p></article>`).join(''):'<div class="empty-inline"><p>No check-ins for this resident yet. The first saved record will appear here.</p></div>';
+  $$('[data-log-date]').forEach(button=>button.addEventListener('click',()=>{$('#dailyLogDate').value=button.dataset.logDate;populateDailyForm();$('#dailyLogForm').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});}));
+  renderDailyTags();
+}
+async function refreshDaily({syncForm=false}={}){
+  if(!state.dailyResident){state.logs=[];renderDaily();return;}
+  const residentId=state.dailyResident,data=await api(`/api/logs/${residentId}`);
+  if(state.dailyResident!==residentId)return;
+  state.logs=data.logs;state.dailyTags=data.tags;renderDaily();if(syncForm)populateDailyForm();
+}
+function currentDailyResident(){return state.residents.find(resident=>resident.id===state.dailyResident);}
+function renderPods(){
+  const list=$('#podList');
+  if(state.selectedPodId&&!state.pods.some(pod=>pod.id===state.selectedPodId)){state.selectedPodId=null;state.podMessages=[];}
+  list.innerHTML=state.pods.length?state.pods.map(pod=>{
+    const member=pod.members.some(item=>item.resident_id===state.dailyResident);
+    return `<article class="pod-row${pod.id===state.selectedPodId?' selected':''}"><p class="index-label">${esc(pod.resonance_theme)}</p><h3>${esc(pod.name)}</h3><p>${esc(pod.description)}</p>${pod.guidance?`<p class="pod-guidance">${esc(pod.guidance)}</p>`:''}<p class="prediction-meta">${esc(pod.member_count)} member${pod.member_count===1?'':'s'} · ${esc(pod.message_count)} stored message${pod.message_count===1?'':'s'}</p><div class="pod-actions"><button class="text-action" type="button" data-pod-open="${esc(pod.id)}">${pod.id===state.selectedPodId?'Conversation open':'Open conversation'}</button>${member?'<span class="status supported">Joined</span>':`<button class="play-button" type="button" data-pod-join="${esc(pod.id)}">Join as ${esc(currentDailyResident()?.name||'resident')}</button>`}</div></article>`;
+  }).join(''):'<div class="empty-inline"><p>No pods exist yet. Create the first real local pod; no sample members or messages will be added.</p></div>';
+  $$('[data-pod-open]').forEach(button=>button.addEventListener('click',async()=>{state.selectedPodId=button.dataset.podOpen;renderPods();try{await refreshSelectedPod();}catch(error){toast(error.message);}}));
+  $$('[data-pod-join]').forEach(button=>button.addEventListener('click',async()=>{button.disabled=true;try{await post(`/api/pods/${button.dataset.podJoin}/members`,{resident_id:state.dailyResident});state.selectedPodId=button.dataset.podJoin;await refreshPods();toast('Membership stored. You can now send a real local message.');}catch(error){toast(error.message);}finally{button.disabled=false;}}));
+  renderPodConversation();
+}
+function renderPodConversation(){
+  const pod=state.pods.find(item=>item.id===state.selectedPodId),panel=$('#podConversation');panel.hidden=!pod;if(!pod)return;
+  const member=pod.members.some(item=>item.resident_id===state.dailyResident),resident=currentDailyResident();
+  $('#podConversationMeta').innerHTML=`<p class="index-label">LOCAL POD / ACTUAL RECORDS</p><h2 id="podConversationTitle">${esc(pod.name)}</h2><p>${esc(pod.guidance||pod.description)}</p><div class="pod-member-list"><span>Members</span>${pod.members.map(item=>`<span>${esc(item.name)}</span>`).join('')}</div>`;
+  $('#podMessages').innerHTML=state.podMessages.length?state.podMessages.map(message=>`<article class="pod-message"><p>${esc(message.message)}</p><p class="prediction-meta">${esc(message.resident_name)} · ${esc(new Date(message.created_at).toLocaleString())}</p></article>`).join(''):'<div class="empty-inline"><p>No messages yet. This pod starts empty.</p></div>';
+  $('#podMessageForm').hidden=!member;$('#podJoinPrompt').hidden=member;$('#podMessageResident').textContent=resident?.name||'resident';
+}
+async function refreshSelectedPod(){
+  if(!state.selectedPodId){state.podMessages=[];renderPodConversation();return;}
+  const podId=state.selectedPodId,data=await api(`/api/pods/${podId}/messages`);
+  if(state.selectedPodId!==podId)return;state.podMessages=data.messages;renderPodConversation();
+}
+async function refreshPods(){
+  const data=await api('/api/pods');state.pods=data.pods;renderPods();await refreshSelectedPod();
+}
 async function startExperience(predictionId){
   const prediction=state.predictions.find(p=>p.id===predictionId);if(!prediction)return;
   try{
@@ -239,6 +303,27 @@ $('#runCultivationButton').addEventListener('click',async()=>{
   try{await post(`/api/cultivation/${state.cultivationResident}/cycle`,{});await refresh();toast(state.cultivation?.profile.enabled?'Review recorded. An open prediction was kept, or the next one was prerecorded.':'Review returned without acting because this resident is opted out.');}
   catch(error){toast(error.message);}finally{button.disabled=false;}
 });
+$('#dailyAddButton').addEventListener('click',openResidentForm);
+$('#dailyResident').addEventListener('change',async event=>{state.dailyResident=event.target.value||null;state.logs=[];renderDaily();renderPods();try{await refreshDaily({syncForm:true});await refreshSelectedPod();}catch(error){toast(error.message);}});
+$('#dailyLogDate').addEventListener('change',populateDailyForm);
+for(const [inputId,outputId] of [['resonanceScore','resonanceScoreValue'],['moodScore','moodScoreValue']])$(`#${inputId}`).addEventListener('input',event=>{$(`#${outputId}`).textContent=`${event.target.value} / 4`;});
+$('#dailyLogForm').addEventListener('submit',async event=>{
+  event.preventDefault();if(!state.dailyResident){openResidentForm();return;}
+  const button=$('#saveDailyLogButton');button.disabled=true;button.textContent='Storing observation & reviewing…';
+  try{
+    const result=await api(`/api/logs/${state.dailyResident}`,{method:'PUT',body:JSON.stringify({log_date:$('#dailyLogDate').value,resonance_score:Number($('#resonanceScore').value),mood_score:Number($('#moodScore').value),note:$('#dailyNote').value,selected_tags:[...state.selectedDailyTags]})});
+    state.logs=result.logs;renderDaily();populateDailyForm();await refreshCultivation();toast('Daily check-in stored locally. Cultivation reviewed it without creating a human outcome.');
+  }catch(error){toast(error.message);}finally{button.disabled=false;button.textContent='Save daily check-in';}
+});
+$('#togglePodComposer').addEventListener('click',()=>{const form=$('#podComposer'),open=form.hidden;form.hidden=!open;$('#togglePodComposer').setAttribute('aria-expanded',String(open));$('#togglePodComposer').textContent=open?'Close pod form':'Create a pod';if(open)$('#podName').focus();});
+$('#podComposer').addEventListener('submit',async event=>{
+  event.preventDefault();if(!state.dailyResident){openResidentForm();return;}const button=$('#createPodButton');button.disabled=true;button.textContent='Creating local pod…';
+  try{const values=Object.fromEntries(new FormData(event.target).entries());const pod=await post('/api/pods',{...values,resident_id:state.dailyResident});state.selectedPodId=pod.id;event.target.reset();event.target.hidden=true;$('#togglePodComposer').setAttribute('aria-expanded','false');$('#togglePodComposer').textContent='Create a pod';await refreshPods();toast('Pod created with you as its only first member. No demo content added.');}catch(error){toast(error.message);}finally{button.disabled=false;button.textContent='Create local pod';}
+});
+$('#podMessageForm').addEventListener('submit',async event=>{
+  event.preventDefault();if(!state.selectedPodId)return;const button=$('#sendPodMessageButton');button.disabled=true;button.textContent='Storing message…';
+  try{await post(`/api/pods/${state.selectedPodId}/messages`,{resident_id:state.dailyResident,message:$('#podMessage').value});$('#podMessage').value='';await refreshPods();toast('Message stored in the local pod.');}catch(error){toast(error.message);}finally{button.disabled=false;button.textContent='Store message';}
+});
 $('#residentForm').addEventListener('submit',async event=>{
   event.preventDefault();const button=$('#createResidentButton');button.disabled=true;button.textContent='Calculating full coordinate record…';
   const form=new FormData(event.target);
@@ -262,4 +347,5 @@ $('#treeSearchButton').addEventListener('click',async()=>{
 });
 let mobileLayout=window.innerWidth<768;
 window.addEventListener('resize',()=>{const next=window.innerWidth<768;if(next!==mobileLayout){mobileLayout=next;renderNetwork();}});
+$('#dailyLogDate').value=localDateValue();
 refresh().catch(error=>{$('#engineStatus').textContent='Backend unavailable';toast(`Could not connect to the AutoMind Resonance backend: ${error.message}`);});
