@@ -1,0 +1,11 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.8
+pyswisseph>=2.10
+swiss-locator>=0.5
+openai>=1.40
+transformers>=4.45
+tokenizers>=0.20
+safetensors>=0.4
+huggingface-hub>=0.25
+accelerate>=0.34

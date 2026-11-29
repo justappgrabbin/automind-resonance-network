@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.env
+.venv/
+.bootstrap-tmp/
+data/
+node_modules/
+sources/
+mle-bench/
+automind/mlkg/
+automind/backend/
+automind/utils/
+assets/
+configs/
+scripts/
+README-AutoMind-original.md
