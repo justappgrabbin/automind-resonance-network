@@ -5,7 +5,7 @@ import hashlib
 import json
 import sqlite3
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -100,6 +100,43 @@ class Store:
                     dose INTEGER,
                     prediction_id TEXT REFERENCES predictions(id),
                     decision_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS daily_logs (
+                    id TEXT PRIMARY KEY,
+                    resident_id TEXT NOT NULL REFERENCES residents(id),
+                    log_date TEXT NOT NULL,
+                    resonance_score INTEGER NOT NULL,
+                    mood_score INTEGER NOT NULL,
+                    note TEXT NOT NULL DEFAULT '',
+                    selected_tags_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    UNIQUE(resident_id, log_date)
+                );
+                CREATE TABLE IF NOT EXISTS pods (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    resonance_theme TEXT NOT NULL,
+                    guidance TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'active',
+                    created_by TEXT NOT NULL REFERENCES residents(id),
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS pod_members (
+                    id TEXT PRIMARY KEY,
+                    pod_id TEXT NOT NULL REFERENCES pods(id),
+                    resident_id TEXT NOT NULL REFERENCES residents(id),
+                    joined_at TEXT NOT NULL,
+                    left_at TEXT,
+                    UNIQUE(pod_id, resident_id)
+                );
+                CREATE TABLE IF NOT EXISTS pod_messages (
+                    id TEXT PRIMARY KEY,
+                    pod_id TEXT NOT NULL REFERENCES pods(id),
+                    resident_id TEXT NOT NULL REFERENCES residents(id),
+                    message TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
                 """
@@ -320,6 +357,148 @@ class Store:
             item["decision"] = loads(item.pop("decision_json"))
             results.append(item)
         return results
+
+    def save_daily_log(self, resident_id: str, value: dict) -> dict:
+        self.get_resident(resident_id)
+        log_date = str(value["log_date"])
+        date.fromisoformat(log_date)
+        resonance = int(value["resonance_score"])
+        mood = int(value["mood_score"])
+        if not 0 <= resonance <= 4 or not 0 <= mood <= 4:
+            raise ValueError("Daily-log scores must be between 0 and 4")
+        tags = list(dict.fromkeys(str(tag).strip() for tag in value.get("selected_tags", []) if str(tag).strip()))
+        timestamp = now()
+        with self.connect() as db:
+            existing = db.execute(
+                "SELECT id,created_at FROM daily_logs WHERE resident_id=? AND log_date=?",
+                (resident_id, log_date),
+            ).fetchone()
+            log_id = existing["id"] if existing else uuid.uuid4().hex
+            created_at = existing["created_at"] if existing else timestamp
+            db.execute(
+                """INSERT INTO daily_logs(id,resident_id,log_date,resonance_score,mood_score,note,
+                   selected_tags_json,created_at,updated_at)
+                   VALUES(:id,:resident_id,:log_date,:resonance_score,:mood_score,:note,
+                   :selected_tags_json,:created_at,:updated_at)
+                   ON CONFLICT(resident_id,log_date) DO UPDATE SET resonance_score=:resonance_score,
+                   mood_score=:mood_score,note=:note,selected_tags_json=:selected_tags_json,updated_at=:updated_at""",
+                {
+                    "id": log_id, "resident_id": resident_id, "log_date": log_date,
+                    "resonance_score": resonance, "mood_score": mood,
+                    "note": str(value.get("note", "")).strip(), "selected_tags_json": dumps(tags),
+                    "created_at": created_at, "updated_at": timestamp,
+                },
+            )
+        return next(log for log in self.list_daily_logs(resident_id) if log["id"] == log_id)
+
+    def list_daily_logs(self, resident_id: str) -> list[dict]:
+        self.get_resident(resident_id)
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT * FROM daily_logs WHERE resident_id=? ORDER BY log_date DESC", (resident_id,)
+            ).fetchall()
+        results = []
+        for row in rows:
+            item = dict(row)
+            item["selected_tags"] = loads(item.pop("selected_tags_json"))
+            results.append(item)
+        return results
+
+    def create_pod(self, resident_id: str, value: dict) -> dict:
+        self.get_resident(resident_id)
+        pod = {
+            "id": uuid.uuid4().hex, "name": str(value["name"]).strip(),
+            "description": str(value["description"]).strip(),
+            "resonance_theme": str(value["resonance_theme"]).strip(),
+            "guidance": str(value.get("guidance", "")).strip(), "status": "active",
+            "created_by": resident_id, "created_at": now(),
+        }
+        if not all(pod[key] for key in ("name", "description", "resonance_theme")):
+            raise ValueError("Pod name, description, and resonance theme are required")
+        with self.connect() as db:
+            db.execute(
+                "INSERT INTO pods VALUES(?,?,?,?,?,?,?,?)",
+                (pod["id"], pod["name"], pod["description"], pod["resonance_theme"],
+                 pod["guidance"], pod["status"], resident_id, pod["created_at"]),
+            )
+            db.execute(
+                "INSERT INTO pod_members(id,pod_id,resident_id,joined_at,left_at) VALUES(?,?,?,?,NULL)",
+                (uuid.uuid4().hex, pod["id"], resident_id, pod["created_at"]),
+            )
+        return next(item for item in self.list_pods() if item["id"] == pod["id"])
+
+    def list_pods(self) -> list[dict]:
+        with self.connect() as db:
+            rows = db.execute("SELECT * FROM pods ORDER BY created_at DESC").fetchall()
+            results = []
+            for row in rows:
+                item = dict(row)
+                item["member_count"] = db.execute(
+                    "SELECT COUNT(*) FROM pod_members WHERE pod_id=? AND left_at IS NULL", (item["id"],)
+                ).fetchone()[0]
+                item["message_count"] = db.execute(
+                    "SELECT COUNT(*) FROM pod_messages WHERE pod_id=?", (item["id"],)
+                ).fetchone()[0]
+                item["members"] = [dict(member) for member in db.execute(
+                    """SELECT pm.resident_id,r.name,pm.joined_at FROM pod_members pm
+                       JOIN residents r ON r.id=pm.resident_id
+                       WHERE pm.pod_id=? AND pm.left_at IS NULL ORDER BY pm.joined_at""", (item["id"],)
+                ).fetchall()]
+                results.append(item)
+        return results
+
+    def join_pod(self, pod_id: str, resident_id: str) -> dict:
+        self.get_resident(resident_id)
+        with self.connect() as db:
+            pod = db.execute("SELECT id FROM pods WHERE id=?", (pod_id,)).fetchone()
+            if not pod:
+                raise KeyError("Pod not found")
+            existing = db.execute(
+                "SELECT * FROM pod_members WHERE pod_id=? AND resident_id=?", (pod_id, resident_id)
+            ).fetchone()
+            if existing and existing["left_at"] is None:
+                return next(item for item in self.list_pods() if item["id"] == pod_id)
+            if existing:
+                db.execute("UPDATE pod_members SET left_at=NULL,joined_at=? WHERE id=?", (now(), existing["id"]))
+            else:
+                db.execute(
+                    "INSERT INTO pod_members(id,pod_id,resident_id,joined_at,left_at) VALUES(?,?,?,?,NULL)",
+                    (uuid.uuid4().hex, pod_id, resident_id, now()),
+                )
+        return next(item for item in self.list_pods() if item["id"] == pod_id)
+
+    def list_pod_messages(self, pod_id: str) -> list[dict]:
+        with self.connect() as db:
+            if not db.execute("SELECT id FROM pods WHERE id=?", (pod_id,)).fetchone():
+                raise KeyError("Pod not found")
+            rows = db.execute(
+                """SELECT m.*,r.name AS resident_name FROM pod_messages m
+                   JOIN residents r ON r.id=m.resident_id WHERE m.pod_id=? ORDER BY m.created_at""",
+                (pod_id,),
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def create_pod_message(self, pod_id: str, resident_id: str, message: str) -> dict:
+        self.get_resident(resident_id)
+        text = message.strip()
+        if not text:
+            raise ValueError("A pod message cannot be empty")
+        with self.connect() as db:
+            member = db.execute(
+                "SELECT id FROM pod_members WHERE pod_id=? AND resident_id=? AND left_at IS NULL",
+                (pod_id, resident_id),
+            ).fetchone()
+            if not member:
+                raise PermissionError("Join this pod before sending a message")
+            value = {
+                "id": uuid.uuid4().hex, "pod_id": pod_id, "resident_id": resident_id,
+                "message": text, "created_at": now(),
+            }
+            db.execute(
+                "INSERT INTO pod_messages VALUES(?,?,?,?,?)",
+                (value["id"], pod_id, resident_id, text, value["created_at"]),
+            )
+        return next(item for item in self.list_pod_messages(pod_id) if item["id"] == value["id"])
 
     def network(self) -> dict:
         residents = self.list_residents()
