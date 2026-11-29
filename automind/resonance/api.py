@@ -1,11 +1,11 @@
-"""FastAPI entry point for AutoMind + Resonance Network r1.3."""
+"""FastAPI entry point for AutoMind + Resonance Network r1.4."""
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -15,7 +15,11 @@ from .cultivation import CultivationService
 from .engine import generate_from_idea, initial_designs, live_model_configured
 from .local_models import models
 from .model_gateway import provider
-from .integrations import calculate_bazi, cabinet_context, retrieve_verified_evidence, sage_context
+from .integrations import calculate_bazi, cabinet_context, retrieve_verified_evidence, sage_context, sage_catalog
+from .human_design import bodygraph, relationship, structure, transit
+from .jyotish import calculate_jyotish
+from .knowledge import KnowledgeService
+from .decision_bridge import DecisionService
 from .source_access import access
 from .store import Store
 
@@ -23,6 +27,8 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCE_COMMIT = "1a1ba234ee2bd1e831c6757cd2ec01c2e4ccf52e"
 store = Store(os.environ.get("RESONANCE_DB", "/tmp/automind-resonance.db"))
 cultivation = CultivationService(store)
+knowledge = KnowledgeService(store)
+decisions = DecisionService(store)
 
 
 @asynccontextmanager
@@ -32,7 +38,7 @@ async def lifespan(_: FastAPI):
     cultivation.stop()
 
 
-app = FastAPI(title="AutoMind Resonance Network", version="1.3", lifespan=lifespan)
+app = FastAPI(title="AutoMind Resonance Network", version="1.4", lifespan=lifespan)
 
 
 class ResidentInput(BaseModel):
@@ -118,6 +124,84 @@ class PodMessageInput(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
 
 
+class RelationshipInput(BaseModel):
+    other_resident_id: str
+
+
+class TransitInput(BaseModel):
+    local_datetime: str | None = None
+
+
+class ProfileInput(BaseModel):
+    values: dict = Field(default_factory=dict)
+
+
+class EndeavorInput(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    domain: str = Field(default="project", max_length=80)
+    status: str = Field(default="exploring", max_length=40)
+    purpose: str = Field(default="", max_length=4000)
+    next_action: str = Field(default="", max_length=2000)
+    milestone: str = Field(default="", max_length=2000)
+    collaborators: str = Field(default="", max_length=2000)
+    review_date: str = Field(default="", max_length=30)
+
+
+class EndeavorUpdate(BaseModel):
+    status: str | None = None
+    purpose: str | None = None
+    next_action: str | None = None
+    milestone: str | None = None
+    collaborators: str | None = None
+    review_date: str | None = None
+
+
+class KnowledgeTextInput(BaseModel):
+    resident_id: str
+    title: str = Field(min_length=1, max_length=300)
+    text: str = Field(min_length=1, max_length=2000000)
+
+
+class KnowledgeSearchInput(BaseModel):
+    query: str = Field(min_length=1, max_length=1000)
+
+
+class DeliberationInput(BaseModel):
+    resident_id: str
+    question: str = Field(min_length=3, max_length=4000)
+    background: str = Field(default="", max_length=16000)
+    advisor_ids: list[str] = Field(default_factory=list, max_length=16)
+
+
+class DecisionReviewInput(BaseModel):
+    outcome: str = Field(min_length=1, max_length=8000)
+
+
+class CoachInput(BaseModel):
+    resident_id: str
+    skill: str
+    answers: dict = Field(default_factory=dict)
+
+
+def public_prediction(prediction: dict) -> dict:
+    """Do not reveal an unobserved prediction before independent responses."""
+    if prediction.get("outcome"):
+        return prediction
+    sealed = dict(prediction)
+    sealed["statement"] = "Prediction sealed until this session is complete."
+    sealed["target_option"] = None
+    sealed["expected_value"] = None
+    sealed["prediction_disclosure"] = "sealed"
+    return sealed
+
+
+def public_cultivation_state(state: dict) -> dict:
+    """Apply the same disclosure boundary to every cultivation response."""
+    if state.get("current_prediction"):
+        state["current_prediction"] = public_prediction(state["current_prediction"])
+    return state
+
+
 def call(action):
     try:
         return action()
@@ -132,7 +216,7 @@ def call(action):
 @app.get("/api/status")
 def status():
     return {
-        "product": "AutoMind Resonance Network", "version": "r1.3",
+        "product": "AutoMind Resonance Network", "version": "r1.4",
         "upstream": "https://github.com/zjunlp/AutoMind.git", "source_commit": SOURCE_COMMIT,
         "automind_model_configured": live_model_configured("ideas"),
         "ideas_model_ready": live_model_configured("ideas"), "coder_model_ready": live_model_configured("coder"),
@@ -187,7 +271,7 @@ def create_resident(input: ResidentInput):
             chart["bazi"] = calculate_bazi(input.birth_date, input.birth_time, input.bazi_gender, input.bazi_sect)
         resident = store.create_resident(input.name, input.birth_date, input.birth_time, input.place, chart)
         designs = [store.add_design(resident["id"], None, design) for design in initial_designs(resident)]
-        return {"resident": resident, "initial_designs": designs}
+        return {"resident": resident, "initial_designs": [{**item, "prediction": public_prediction(item["prediction"])} for item in designs]}
     return call(action)
 
 
@@ -211,7 +295,7 @@ def network():
 
 @app.get("/api/predictions")
 def predictions(resident_id: str | None = None):
-    return {"predictions": store.list_predictions(resident_id)}
+    return {"predictions": [public_prediction(item) for item in store.list_predictions(resident_id)]}
 
 
 @app.post("/api/ideas", status_code=201)
@@ -224,23 +308,25 @@ def ideas(input: IdeaInput):
         designs, engine = generate_from_idea(input.text, resident, source_context)
         idea = store.create_idea(input.resident_id, input.text, engine)
         saved = [store.add_design(input.resident_id, idea["id"], design) for design in designs]
-        return {"idea": idea, "designs": saved}
+        return {"idea": idea, "designs": [{**item, "prediction": public_prediction(item["prediction"])} for item in saved]}
     return call(action)
 
 
 @app.get("/api/cultivation/{resident_id}")
 def cultivation_state(resident_id: str):
-    return call(lambda: cultivation.state(resident_id))
+    def action():
+        return public_cultivation_state(cultivation.state(resident_id))
+    return call(action)
 
 
 @app.put("/api/cultivation/{resident_id}")
 def save_cultivation(resident_id: str, input: CultivationInput):
-    return call(lambda: cultivation.save_profile(resident_id, input.model_dump()))
+    return call(lambda: public_cultivation_state(cultivation.save_profile(resident_id, input.model_dump())))
 
 
 @app.post("/api/cultivation/{resident_id}/cycle")
 def cultivation_cycle(resident_id: str):
-    return call(lambda: cultivation.run_cycle(resident_id, "manual-review"))
+    return call(lambda: public_cultivation_state(cultivation.run_cycle(resident_id, "manual-review")))
 
 
 @app.get("/api/logs/{resident_id}")
@@ -286,6 +372,121 @@ def pod_messages(pod_id: str):
 @app.post("/api/pods/{pod_id}/messages", status_code=201)
 def create_pod_message(pod_id: str, input: PodMessageInput):
     return call(lambda: store.create_pod_message(pod_id, input.resident_id, input.message))
+
+
+@app.get("/api/human-design/{resident_id}")
+def human_design_chart(resident_id: str):
+    def action():
+        chart = store.get_resident(resident_id)["chart"]
+        return {"structure": structure(chart), "bodygraph": bodygraph(chart), "chart": chart}
+    return call(action)
+
+
+@app.post("/api/human-design/{resident_id}/relationship")
+def human_design_relationship(resident_id: str, input: RelationshipInput):
+    def action():
+        left = store.get_resident(resident_id); right = store.get_resident(input.other_resident_id)
+        result = relationship(left["chart"], right["chart"])
+        result.update({"left_resident": {"id": left["id"], "name": left["name"]}, "right_resident": {"id": right["id"], "name": right["name"]}})
+        return result
+    return call(action)
+
+
+@app.post("/api/human-design/{resident_id}/transit")
+def human_design_transit(resident_id: str, input: TransitInput):
+    return call(lambda: transit(store.get_resident(resident_id)["chart"], input.local_datetime))
+
+
+@app.get("/api/jyotish/{resident_id}")
+def jyotish_chart(resident_id: str):
+    return call(lambda: calculate_jyotish(store.get_resident(resident_id)["chart"]))
+
+
+@app.get("/api/mylife/templates")
+def mylife_templates():
+    root = ROOT / "sources" / "mylife-vault" / "templates"
+    return {"templates": [{"name": path.stem, "text": path.read_text(encoding="utf-8")} for path in sorted(root.glob("*.md"))],
+            "usage": "Optional resident-owned resources; none governs the ecosystem."}
+
+
+@app.get("/api/mylife/{resident_id}")
+def mylife_state(resident_id: str):
+    return call(lambda: {"profile": store.personal_profile(resident_id), "endeavors": store.list_endeavors(resident_id)})
+
+
+@app.put("/api/mylife/{resident_id}")
+def save_mylife(resident_id: str, input: ProfileInput):
+    allowed = {"current_state", "challenge", "dream", "skills", "needs", "availability", "philosophy", "identity", "strengths", "career", "work_preferences", "burnout", "relationships", "love_style", "investment_principles", "risk_rules", "quarter_goals", "roadmap", "life_baseline"}
+    values = {key: input.values.get(key, "") for key in allowed if key in input.values}
+    return call(lambda: store.save_personal_profile(resident_id, values))
+
+
+@app.post("/api/mylife/{resident_id}/endeavors", status_code=201)
+def create_endeavor(resident_id: str, input: EndeavorInput):
+    return call(lambda: store.create_endeavor(resident_id, input.model_dump()))
+
+
+@app.patch("/api/endeavors/{endeavor_id}")
+def update_endeavor(endeavor_id: str, input: EndeavorUpdate):
+    return call(lambda: store.update_endeavor(endeavor_id, {key: value for key, value in input.model_dump().items() if value is not None}))
+
+
+@app.get("/api/knowledge/{resident_id}")
+def knowledge_documents(resident_id: str):
+    return call(lambda: {"documents": store.list_knowledge_documents(resident_id)})
+
+
+@app.post("/api/knowledge/text", status_code=201)
+def ingest_knowledge_text(input: KnowledgeTextInput):
+    return call(lambda: knowledge.ingest(input.resident_id, input.title + ".md", input.text.encode("utf-8"), input.title))
+
+
+@app.post("/api/knowledge/upload", status_code=201)
+async def ingest_knowledge_file(request: Request):
+    resident_id = request.query_params.get("resident_id", "")
+    filename = request.query_params.get("filename", "document.txt")
+    title = request.query_params.get("title") or None
+    content = await request.body()
+    if len(content) > 10_000_000:
+        raise HTTPException(413, "Upload exceeds the 10 MB local ingestion limit")
+    return call(lambda: knowledge.ingest(resident_id, filename, content, title))
+
+
+@app.post("/api/knowledge/{resident_id}/search")
+def search_knowledge(resident_id: str, input: KnowledgeSearchInput):
+    return call(lambda: knowledge.search(resident_id, input.query))
+
+
+@app.get("/api/decisions")
+def decision_catalog():
+    return call(decisions.catalog)
+
+
+@app.post("/api/decisions/deliberate", status_code=201)
+def deliberate_decision(input: DeliberationInput):
+    return call(lambda: decisions.deliberate(input.resident_id, input.question, input.background, input.advisor_ids or None))
+
+
+@app.post("/api/decisions/{decision_id}/review")
+def review_decision(decision_id: str, input: DecisionReviewInput):
+    return call(lambda: decisions.review(decision_id, input.outcome))
+
+
+@app.get("/api/coach")
+def coach_catalog():
+    return {"workflows": sage_catalog(), "optional": True, "governing": False}
+
+
+@app.get("/api/coach/{resident_id}/sessions")
+def coach_sessions(resident_id: str):
+    return call(lambda: {"sessions": store.list_coach_sessions(resident_id)})
+
+
+@app.post("/api/coach/sessions", status_code=201)
+def save_coach_session(input: CoachInput):
+    if input.skill not in {item["skill"] for item in sage_catalog()}:
+        raise HTTPException(400, "Unknown Sage Coach workflow")
+    return call(lambda: store.save_coach_session(input.resident_id, input.skill, input.answers))
 
 
 @app.post("/api/sessions", status_code=201)
