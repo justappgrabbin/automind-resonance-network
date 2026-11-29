@@ -51,21 +51,12 @@ def _design(statement: str, target: str, alternative: str, title: str, basis: di
 
 
 def initial_designs(resident: dict) -> list[dict]:
-    anchors = [
-        ("personality", "Sun", "choose a self-directed route", "follow a suggested route", "Direction of travel"),
-        ("personality", "Earth", "preserve the initial approach", "change approach as conditions shift", "Stability under change"),
-        ("design", "Sun", "act before consulting others", "consult others before acting", "Initiative and consultation"),
-        ("design", "Earth", "work in a visible social field", "work in an undisturbed private field", "Social field preference"),
-    ]
-    designs = []
-    for layer, planet, first, second, title in anchors:
-        coordinate = resident["chart"][layer][planet]
-        signature = sum(int(coordinate[key]) for key in ("gate", "line", "color", "tone", "base"))
-        target, alternative = (first, second) if signature % 2 else (second, first)
-        gate_name = GATE_NAMES[coordinate["gate"]]
-        statement = f"In five {gate_name.lower()} scenarios, {resident['name']} will select '{target}' on at least 60% of rounds."
-        designs.append(_design(statement, target, alternative, title, _basis(resident, layer, planet, "initial-coordinate-hypothesis")))
-    return designs
+    """Chart creation is not evidence for an automatic behavioral prediction.
+
+    Historical prediction records remain intact. New experiments begin only from a
+    resident's explicit research idea, never coordinate parity.
+    """
+    return []
 
 
 def _validate_live_design(item: dict, resident: dict, idea: str, engine_name: str, repair: bool = False) -> dict:

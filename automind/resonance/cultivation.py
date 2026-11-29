@@ -21,56 +21,56 @@ SOURCE = "mylife-autonomous-cultivation"
 PROTOCOLS = {
     1: {
         "name": "Body OS", "anchor": "Layer 1. 신체 OS", "title": "Baseline before demand",
-        "target": "complete the small baseline action", "alternative": "skip the baseline action",
+        "target": "take a brief walk", "alternative": "take a water pause",
         "prompts": [
-            "Before focused work, choose whether to complete a 10-minute walk, sunlight break, or water pause.",
-            "When energy dips, choose whether to complete the small baseline action before continuing.",
-            "At the next transition, choose the baseline action or skip it and record what happened.",
+            "Before focused work, choose a brief walk or a water pause.",
+            "When energy dips, choose a brief walk or a water pause.",
+            "At the next transition, choose a brief walk or a water pause.",
         ],
     },
     2: {
         "name": "Crisis OS", "anchor": "Layer 2. 위기 OS", "title": "Space before impulse",
-        "target": "pause before acting", "alternative": "act immediately",
+        "target": "write a note before responding", "alternative": "take three breaths before responding",
         "prompts": [
-            "A message provokes an urge to answer now. Choose a STOP/breath pause or immediate action.",
-            "A small purchase or commitment feels urgent. Choose a 30-minute delay or act immediately.",
-            "Write the impulse in a note before deciding. Choose the pause or immediate action.",
+            "Before answering a message, choose writing a note or taking three breaths.",
+            "Before a small commitment, choose writing a note or taking three breaths.",
+            "Before your next response, choose writing a note or taking three breaths.",
         ],
     },
     3: {
         "name": "Time OS", "anchor": "Layer 3. 시간 OS", "title": "One protected block",
-        "target": "protect one focus block", "alternative": "fragment the focus block",
+        "target": "work in one morning block", "alternative": "work in one afternoon block",
         "prompts": [
-            "Choose one quarter-goal task and protect a short focus block, or split attention across inputs.",
-            "When a notification arrives during the block, preserve the block or switch immediately.",
-            "At the evening review, record whether the protected block happened or fragmented.",
+            "For one quarter-goal task, choose a morning block or an afternoon block.",
+            "For your next focus session, choose a morning block or an afternoon block.",
+            "For tomorrow's planning, choose a morning block or an afternoon block.",
         ],
     },
     4: {
         "name": "Relationship OS", "anchor": "Layer 4. 관계 OS", "title": "Signal before pressure",
-        "target": "share the concern early", "alternative": "wait until pressure builds",
+        "target": "discuss the concern in writing", "alternative": "discuss the concern in conversation",
         "prompts": [
-            "A commitment is becoming uncertain. Share that early or wait until the deadline.",
-            "A small concern appears in a relationship. Name it calmly or hold it until pressure builds.",
-            "Before promising something, check future capacity and communicate honestly or overcommit.",
+            "A commitment is becoming uncertain. Choose writing or conversation to discuss it.",
+            "A small concern appears in a relationship. Choose writing or conversation to discuss it.",
+            "Before promising something, choose writing or conversation to clarify capacity.",
         ],
     },
     5: {
         "name": "Decision OS", "anchor": "Layer 5. 결정 OS", "title": "Decisions with a holding period",
-        "target": "write and revisit the decision", "alternative": "decide immediately",
+        "target": "list reversible options first", "alternative": "list decision constraints first",
         "prompts": [
-            "A reversible but emotional choice appears. Write the reasons and revisit it, or decide now.",
-            "Check the choice against the quarter goal and opportunity cost before revisiting it.",
-            "If available, discuss it with the named sounding board; record the later decision or immediate one.",
+            "For a reversible choice, list its options first or its constraints first.",
+            "For a quarter-goal choice, list its options first or its constraints first.",
+            "For a choice you may discuss, list its options first or its constraints first.",
         ],
     },
     6: {
-        "name": "Identity OS", "anchor": "Layer 6. 정체성 OS", "title": "Values over applause",
-        "target": "choose the value-aligned action", "alternative": "choose external approval",
+        "name": "Identity OS", "anchor": "Layer 6. 정체성 OS", "title": "Self-defined direction",
+        "target": "describe the next step privately", "alternative": "describe the next step with a trusted person",
         "prompts": [
-            "Compare two actions: one fits the stated north star, the other mainly brings recognition.",
-            "Ask whether the action still matters without status, then record the choice.",
-            "Review one completed action against the north star and choose the next value-aligned step or approval-seeking step.",
+            "Choose whether to write your next step privately or discuss it with someone you trust.",
+            "Choose whether to review your direction alone or with a trusted sounding board.",
+            "Choose whether to record your own reason privately or exchange reasons with a peer.",
         ],
     },
 }
@@ -215,14 +215,11 @@ class CultivationService:
                 layer, dose = previous_basis["layer"], previous_basis["dose"]
                 outcome = latest["outcome"]["status"]
                 if outcome == "supported":
-                    layer = min(6, layer + 1)
-                    dose = min(3, dose + 1)
-                    reason = "Supported observation advances at most one layer; the next prediction is still untested."
+                    reason = "The narrow session expectation was supported; no developmental advancement or general behavioral relationship is inferred."
                 elif outcome == "contradicted":
-                    dose = max(1, dose - 1)
-                    reason = "Contradicted observation retains the layer and reduces practice dose; no personality conclusion is drawn."
+                    reason = "The observation contradicts the system's expectation. The next expectation is revised; the resident's layer and development are not reduced."
                 else:
-                    reason = "Inconclusive observation repeats the layer and dose for another observation."
+                    reason = "The session is inconclusive. No developmental, personality, or general behavioral inference is made."
 
             protocol = PROTOCOLS[layer]
             sources = self._source_context(resident, profile, protocol)
@@ -237,11 +234,14 @@ class CultivationService:
                 "sage_coach_skill": (sources["sage"] or {}).get("skill"),
                 "bazi_coordinate_present": "bazi" in resident["chart"],
             }
-            statement = f"In three {protocol['name']} situations, {resident['name']} will select '{protocol['target']}' on at least 60% of rounds."
+            target = protocol["target"]
+            if latest and latest["outcome"]["status"] == "contradicted":
+                target = latest["experience"]["config"]["options"][1] if latest["target_option"] == latest["experience"]["config"]["options"][0] else latest["experience"]["config"]["options"][0]
+            statement = f"In this three-response session only, {resident['name']} will select '{target}' at least twice."
             design = {
                 "prediction": {
-                    "statement": statement, "target_option": protocol["target"],
-                    "operator": ">=", "expected_value": 0.6, "basis": basis,
+                    "statement": statement, "target_option": target,
+                    "operator": ">=", "expected_value": 2 / 3, "basis": {**basis, "scope": "one three-response session; no developmental or general behavior claim"},
                 },
                 "experience": {
                     "title": f"MyLife L{layer} · {protocol['title']}", "kind": "cultivation-practice",

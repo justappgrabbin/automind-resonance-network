@@ -51,6 +51,13 @@ def cabinet_context(query: str, limit: int = 2) -> dict:
     return {"knowledge_ids": [card.id for card in cards], "digest": knowledge_digest(cards, max_chars=900)}
 
 
+def sage_catalog() -> list[dict]:
+    root = SOURCES / "sage-coach" / "skills"
+    return [{"skill": path.parent.name, "text": path.read_text(encoding="utf-8"),
+             "characters": len(path.read_text(encoding="utf-8"))}
+            for path in sorted(root.glob("*/SKILL.md"))]
+
+
 def sage_context(query: str) -> dict | None:
     lowered = query.lower()
     choices = (("crisis", ("crisis", "grief", "overwhelmed", "绝望", "危机")),
@@ -60,5 +67,5 @@ def sage_context(query: str) -> dict | None:
     for skill, needles in choices:
         if any(needle in lowered for needle in needles):
             path = SOURCES / "sage-coach" / "skills" / skill / "SKILL.md"
-            return {"skill": skill, "text": path.read_text(encoding="utf-8")[:1200]}
+            return {"skill": skill, "text": path.read_text(encoding="utf-8")}
     return None
