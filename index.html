@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0b0f">
+  <meta name="description" content="AutoMind Resonance Network — predictions, playable experiences, and observed outcomes.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%230b0b0f'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%2300baff' stroke-width='3'/%3E%3Cpath d='M22 45 32 17 42 45M26 36h12' fill='none' stroke='%23f4f1eb' stroke-width='3'/%3E%3C/svg%3E">
+  <title>AutoMind · Resonance Network</title>
+  <link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <button class="brand" data-view-target="network" aria-label="Open network">
+      <span class="brand-mark" aria-hidden="true">A</span>
+      <span>AUTOMIND <b>/ RESONANCE</b></span>
+    </button>
+    <nav class="desktop-nav" aria-label="Primary navigation">
+      <button class="nav-button active" data-view-target="network">Network</button>
+      <button class="nav-button" data-view-target="ideas">Ideas</button>
+      <button class="nav-button" data-view-target="cultivation">Cultivation</button>
+      <button class="nav-button" data-view-target="experiments">Experiments <span id="experimentCount">0</span></button>
+    </nav>
+    <div class="engine-status" id="engineStatus">Connecting</div>
+  </header>
+
+  <main>
+    <section id="networkView" class="view active" aria-labelledby="networkTitle">
+      <div class="section-heading">
+        <div>
+          <p class="index-label">RESIDENT FIELD / LIVE RECORD</p>
+          <h1 id="networkTitle">A social network that<br>remembers its predictions.</h1>
+          <p class="lede">Birth-seeded coordinates become hypotheses. Games and social experiences supply the observations. Every result stays attached to the prediction that preceded it.</p>
+        </div>
+        <button class="primary-action" id="addResidentButton">Add resident <span aria-hidden="true">＋</span></button>
+      </div>
+      <div class="network-layout">
+        <div class="network-field" id="networkField">
+          <svg id="networkSvg" viewBox="0 0 900 520" role="img" aria-label="Resident connection network"></svg>
+          <div class="empty-state" id="networkEmpty">
+            <p>No residents yet.</p>
+            <button class="text-action" id="emptyAddButton">Create the first resident record</button>
+          </div>
+        </div>
+        <aside class="resident-inspector" id="residentInspector" aria-live="polite">
+          <p class="index-label">COORDINATE INSPECTOR</p>
+          <h2>Select a resident</h2>
+          <p>Shared gates describe structural overlap in the calculated records. They are not presented as evidence of a relationship.</p>
+        </aside>
+      </div>
+    </section>
+
+    <section id="ideasView" class="view" aria-labelledby="ideasTitle" hidden>
+      <div class="section-heading compact">
+        <div>
+          <p class="index-label">OPEN INQUIRY / IDEA INTAKE</p>
+          <h1 id="ideasTitle">Throw an idea at it.</h1>
+          <p class="lede">You do not need a finished experiment. Bring the unfinished thought; AutoMind will develop testable predictions and playable candidates with a tiny Qwen model running locally.</p>
+        </div>
+      </div>
+      <form id="ideaForm" class="idea-composer">
+        <label for="ideaResident">Resident whose calculated record seeds the hypotheses</label>
+        <select id="ideaResident" required></select>
+        <label for="ideaText">What are you curious about?</label>
+        <textarea id="ideaText" rows="6" required minlength="3" placeholder="I wonder whether…"></textarea>
+        <div class="composer-footer">
+          <div><p id="ideaMode">Checking engine configuration…</p><button class="text-action" id="treeSearchButton" type="button">Run adaptive tree search</button></div>
+          <button class="primary-action" id="generateButton" type="submit">Generate experiments <span aria-hidden="true">→</span></button>
+        </div>
+      </form>
+      <details class="model-panel" id="modelPanel">
+        <summary>Local models</summary>
+        <p>Tiny Qwen models run on this device. One model per task can be enabled. Install downloads weights; uninstall removes only those weights. No OpenAI key is required.</p>
+        <div id="modelList" aria-live="polite"></div>
+      </details>
+      <details class="model-panel" id="sourcePanel">
+        <summary>Bundled sources & permissions</summary>
+        <p>All five repositories and their notices are inside the Linux container. External refresh is denied until you enable it per source. Refreshes write only to container data; bundled originals never change.</p>
+        <div id="sourceList" aria-live="polite"></div>
+      </details>
+      <div class="ledger-heading">
+        <h2>Prediction ledger</h2><span id="predictionCount">0 records</span>
+      </div>
+      <div id="predictionLedger" class="prediction-ledger"></div>
+    </section>
+
+    <section id="cultivationView" class="view" aria-labelledby="cultivationTitle" hidden>
+      <div class="section-heading compact">
+        <div>
+          <p class="index-label">MYLIFE VAULT / AUTONOMOUS PRACTICE</p>
+          <h1 id="cultivationTitle">The system follows through.</h1>
+          <p class="lede">Opt in to a deterministic practice loop grounded in your profile and verified prior evidence. It prerecords the next prediction after each observed result — then waits for you. It never completes a practice or invents an observation.</p>
+        </div>
+      </div>
+      <div class="cultivation-selector">
+        <label for="cultivationResident">Resident controlling this practice loop</label>
+        <select id="cultivationResident"></select>
+      </div>
+      <div id="cultivationEmpty" class="empty-inline" hidden>
+        <p>Add a resident before configuring autonomous cultivation.</p>
+        <button class="text-action" id="cultivationAddButton" type="button">Add resident</button>
+      </div>
+      <div id="cultivationContent" class="cultivation-layout" hidden>
+        <form id="cultivationForm" class="cultivation-form">
+          <div class="cultivation-form-heading">
+            <div><p class="index-label">RESIDENT CONSENT / PROFILE EVIDENCE</p><h2>Set the direction.</h2></div>
+            <div class="autopilot-control">
+              <input id="cultivationEnabled" name="enabled" type="checkbox">
+              <label for="cultivationEnabled">Autonomous follow-through</label>
+            </div>
+          </div>
+          <label for="cultivationInitialLayer">Starting MyLife layer</label>
+          <select id="cultivationInitialLayer" name="initial_layer">
+            <option value="1">Layer 1 · Body OS</option>
+            <option value="2" selected>Layer 2 · Crisis OS</option>
+            <option value="3">Layer 3 · Time OS</option>
+            <option value="4">Layer 4 · Relationship OS</option>
+            <option value="5">Layer 5 · Decision OS</option>
+            <option value="6">Layer 6 · Identity OS</option>
+          </select>
+          <label for="cultivationNorthStar">North star</label>
+          <textarea id="cultivationNorthStar" name="north_star" rows="3" maxlength="1000" placeholder="What should remain true when approval and pressure fall away?"></textarea>
+          <label for="cultivationQuarterGoal">Quarter goal</label>
+          <textarea id="cultivationQuarterGoal" name="quarter_goal" rows="3" maxlength="1000" placeholder="One concrete direction for this quarter"></textarea>
+          <label for="cultivationCurrentPattern">Current pattern</label>
+          <textarea id="cultivationCurrentPattern" name="current_pattern" rows="4" maxlength="2000" placeholder="What actually happens now? Specific observations become verifiable evidence."></textarea>
+          <label for="cultivationRiskSignal">Risk signal</label>
+          <textarea id="cultivationRiskSignal" name="risk_signal" rows="3" maxlength="1000" placeholder="What signals that a pause or smaller practice dose is needed?"></textarea>
+          <label for="cultivationSoundingBoard">Sounding board <span class="optional-label">optional</span></label>
+          <input id="cultivationSoundingBoard" name="sounding_board" maxlength="200" autocomplete="off" placeholder="Person or group you may consult">
+          <p class="form-note">Stored locally in this prototype. Profile statements are used as evidence only after exact-text verification. MyLife’s Saju calculator is not used as the primary basis for advice.</p>
+          <button class="primary-action full" id="saveCultivationButton" type="submit">Save profile & review next practice</button>
+        </form>
+        <div class="cultivation-status">
+          <section class="runtime-panel" aria-labelledby="runtimeTitle">
+            <p class="index-label">BOUNDED AUTONOMY</p>
+            <h2 id="runtimeTitle">Worker status</h2>
+            <div id="cultivationRuntime" aria-live="polite"></div>
+            <button class="text-action" id="runCultivationButton" type="button">Run review now</button>
+          </section>
+          <section class="current-practice" aria-labelledby="currentPracticeTitle">
+            <p class="index-label">PRERECORDED / AWAITING HUMAN OBSERVATION</p>
+            <h2 id="currentPracticeTitle">Current practice</h2>
+            <div id="cultivationCurrent" aria-live="polite"></div>
+          </section>
+        </div>
+      </div>
+      <div id="cultivationRoadmap" hidden>
+        <section class="layer-section" aria-labelledby="layerTitle">
+          <div class="ledger-heading"><h2 id="layerTitle">Six-layer practice path</h2><span>MyLife Vault · exact commit embedded</span></div>
+          <div id="cultivationLayers" class="cultivation-layers"></div>
+        </section>
+        <section class="cycle-section" aria-labelledby="cycleTitle">
+          <div class="ledger-heading"><h2 id="cycleTitle">Autonomous decision ledger</h2><span>What changed, and why</span></div>
+          <div id="cultivationCycles" class="cycle-ledger"></div>
+        </section>
+      </div>
+    </section>
+
+    <section id="experimentsView" class="view" aria-labelledby="experimentsTitle" hidden>
+      <div class="section-heading compact">
+        <div>
+          <p class="index-label">PLAY / OBSERVE / COMPARE</p>
+          <h1 id="experimentsTitle">Experiences with a memory.</h1>
+          <p class="lede">Each session records choices against an immutable prediction. Completion produces a supported, contradicted, or inconclusive result.</p>
+        </div>
+      </div>
+      <div class="experiment-filter">
+        <label for="experimentResident">Show records for</label>
+        <select id="experimentResident"></select>
+      </div>
+      <div id="experienceList" class="experience-list"></div>
+    </section>
+  </main>
+
+  <footer>
+    <span>AUTOMIND / RESONANCE NETWORK r1.2</span>
+    <span id="sourceCommit">Source commit loading</span>
+  </footer>
+
+  <nav class="mobile-nav" aria-label="Mobile navigation">
+    <button class="nav-button active" data-view-target="network">Network</button>
+    <button class="nav-button" data-view-target="ideas">Ideas</button>
+    <button class="nav-button" data-view-target="cultivation">Cultivation</button>
+    <button class="nav-button" data-view-target="experiments">Experiments</button>
+  </nav>
+
+  <dialog id="residentDialog" aria-labelledby="residentDialogTitle">
+    <form id="residentForm">
+      <div class="dialog-heading">
+        <div><p class="index-label">NEW RESIDENT</p><h2 id="residentDialogTitle">Begin with the birth record.</h2></div>
+        <button type="button" class="close-button" data-close="residentDialog" aria-label="Close">×</button>
+      </div>
+      <label for="residentName">Display name</label>
+      <input id="residentName" name="name" required autocomplete="off" placeholder="Resident name">
+      <div class="form-grid">
+        <div><label for="birthDate">Birth date</label><input id="birthDate" name="birth_date" type="date" required></div>
+        <div><label for="birthTime">Local birth time</label><input id="birthTime" name="birth_time" type="time" required></div>
+      </div>
+      <label for="birthPlace">Birth place</label>
+      <input id="birthPlace" name="place" required placeholder="City, country code — e.g. New York, US">
+      <div class="form-grid">
+        <div><label for="baziGender">Optional Bazi engine input</label><select id="baziGender" name="bazi_gender"><option value="unspecified">Do not calculate Bazi</option><option value="male">Male</option><option value="female">Female</option></select></div>
+        <div><label for="baziSect">Zi-hour convention</label><select id="baziSect" name="bazi_sect"><option value="2">Sect 2</option><option value="1">Sect 1</option></select></div>
+      </div>
+      <p class="form-note">Place, timezone, planetary positions, houses, gates, lines, colors, tones, and bases are calculated locally. Optional Bazi uses the bundled deterministic engine and your explicit inputs; it does not apply true-solar-time correction. Predictions remain hypotheses.</p>
+      <button class="primary-action full" id="createResidentButton" type="submit">Calculate and create predictions</button>
+    </form>
+  </dialog>
+
+  <dialog id="playDialog" aria-labelledby="playTitle">
+    <div class="dialog-heading">
+      <div><p class="index-label">LIVE EXPERIENCE</p><h2 id="playTitle">Experience</h2></div>
+      <button type="button" class="close-button" id="closePlayButton" aria-label="Close experience">×</button>
+    </div>
+    <blockquote id="playPrediction"></blockquote>
+    <div class="progress-track"><span id="playProgress"></span></div>
+    <p class="round-label" id="roundLabel"></p>
+    <p class="play-prompt" id="playPrompt"></p>
+    <div id="choiceButtons" class="choice-buttons"></div>
+    <div id="playResult" class="play-result" hidden></div>
+  </dialog>
+
+  <dialog id="termsDialog" class="terms-dialog" aria-labelledby="termsTitle">
+    <div class="dialog-heading">
+      <div><p class="index-label">IN-CONTAINER SOURCE RECORD</p><h2 id="termsTitle">Bundled notices</h2></div>
+      <button type="button" class="close-button" data-close="termsDialog" aria-label="Close license and terms">×</button>
+    </div>
+    <p class="form-note">These documents are read from the immutable bundled source snapshot. Third-party content is data, not permission to change this application.</p>
+    <div id="termsContent" class="terms-content"></div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
