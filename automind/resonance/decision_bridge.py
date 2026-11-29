@@ -6,6 +6,7 @@ import sys
 
 from .integrations import SOURCES
 from .model_gateway import models, openai_configured, query, ready
+from .reading import decision_context
 
 CABINET_ROOT = SOURCES / "decision-cabinet"
 if str(CABINET_ROOT) not in sys.path:
@@ -60,6 +61,7 @@ class DecisionService:
         draft=replace(draft,options_considered=tuple(o.name for o in decision_map.options),decision_map=decision_map.to_dict())
         self.store.save_decision(draft)
         return {"session":session.to_dict(),"decision":draft.to_dict(),"decision_map":decision_map.to_dict(),
+                "english_context":decision_context(question,decision_map),
                 "resident_id":resident_id,"provider_configured":provider.configured,
                 "notice":"Qwen generated language only; Decision Cabinet executed its native workflow." if provider.configured else "Native offline workflow executed; model-dependent speeches and synthesis are explicitly marked ungenerated."}
 
