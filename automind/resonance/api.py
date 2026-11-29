@@ -1,4 +1,4 @@
-"""FastAPI entry point for AutoMind + Resonance Network r1.4."""
+"""FastAPI entry point for AutoMind + Resonance Network r1.5."""
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
@@ -20,6 +20,7 @@ from .human_design import bodygraph, relationship, structure, transit
 from .jyotish import calculate_jyotish
 from .knowledge import KnowledgeService
 from .decision_bridge import DecisionService
+from .reading import english_reading, structured_reading
 from .source_access import access
 from .store import Store
 
@@ -30,6 +31,27 @@ cultivation = CultivationService(store)
 knowledge = KnowledgeService(store)
 decisions = DecisionService(store)
 
+MYLIFE_GUIDES = {
+    "career_style": "Career reflection: clarify the work conditions, contribution, boundaries, and next experiment you want.",
+    "investment_style": "Investment reflection: record principles, risk limits, time horizons, and reasons to pause; this is not financial advice.",
+    "life_compass": "Life compass: connect values, direction, relationships, work, and present choices without turning them into rigid rules.",
+    "life_os": "Life operating system: an optional six-area reflection covering body, crisis, time, relationships, decisions, and identity.",
+    "love_style": "Love and attachment reflection: name needs, boundaries, communication preferences, and repair practices in your own words.",
+    "philosophy": "Philosophy: articulate what matters, why it matters, and how your choices can express it.",
+    "relationship_protocol": "Relationship protocol: define communication, consent, expectations, repair, and escalation boundaries collaboratively.",
+    "roadmap": "Roadmap: translate a long-term direction into stages, review dates, resources, and reversible next actions.",
+    "saju": "Original Saju reference material preserved for source completeness; it is not the active Jyotish or resident-profile engine.",
+    "self_profile": "Self-profile: describe your current state, aspirations, challenges, skills, support needs, and availability.",
+    "side_project_strategy": "Side-project strategy: define purpose, scope, time budget, milestones, collaborators, and a sustainable next step.",
+    "zodiac": "Original zodiac reference material preserved for source completeness; it is not used as a deterministic behavioral assessment.",
+}
+COACH_GUIDES = {
+    "career": "English context: use this workflow to clarify career direction, evidence, options, and a resident-chosen experiment. It does not assign a career or rank the resident.",
+    "crisis": "English context: use this workflow to slow down, identify immediate needs and support, and choose a safe next step. It is not emergency or clinical care.",
+    "spiritual": "English context: use this workflow for reflection, meaning, practice, and integration without imposing beliefs or treating experiences as diagnoses.",
+    "startup": "English context: use this workflow to examine the problem, customer evidence, constraints, reversible tests, and the next decision. It does not guarantee an outcome.",
+}
+
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -38,7 +60,7 @@ async def lifespan(_: FastAPI):
     cultivation.stop()
 
 
-app = FastAPI(title="AutoMind Resonance Network", version="1.4", lifespan=lifespan)
+app = FastAPI(title="AutoMind Resonance Network", version="1.5", lifespan=lifespan)
 
 
 class ResidentInput(BaseModel):
@@ -183,6 +205,10 @@ class CoachInput(BaseModel):
     answers: dict = Field(default_factory=dict)
 
 
+class ReadingInput(BaseModel):
+    focus: str
+
+
 def public_prediction(prediction: dict) -> dict:
     """Do not reveal an unobserved prediction before independent responses."""
     if prediction.get("outcome"):
@@ -216,7 +242,7 @@ def call(action):
 @app.get("/api/status")
 def status():
     return {
-        "product": "AutoMind Resonance Network", "version": "r1.4",
+        "product": "AutoMind Resonance Network", "version": "r1.5",
         "upstream": "https://github.com/zjunlp/AutoMind.git", "source_commit": SOURCE_COMMIT,
         "automind_model_configured": live_model_configured("ideas"),
         "ideas_model_ready": live_model_configured("ideas"), "coder_model_ready": live_model_configured("coder"),
@@ -378,7 +404,8 @@ def create_pod_message(pod_id: str, input: PodMessageInput):
 def human_design_chart(resident_id: str):
     def action():
         chart = store.get_resident(resident_id)["chart"]
-        return {"structure": structure(chart), "bodygraph": bodygraph(chart), "chart": chart}
+        return {"structure": structure(chart), "bodygraph": bodygraph(chart), "chart": chart,
+                "english_context": structured_reading(chart, "human-design")}
     return call(action)
 
 
@@ -399,14 +426,24 @@ def human_design_transit(resident_id: str, input: TransitInput):
 
 @app.get("/api/jyotish/{resident_id}")
 def jyotish_chart(resident_id: str):
-    return call(lambda: calculate_jyotish(store.get_resident(resident_id)["chart"]))
+    def action():
+        chart = store.get_resident(resident_id)["chart"]
+        return {**calculate_jyotish(chart), "english_context": structured_reading(chart, "jyotish")}
+    return call(action)
+
+
+@app.post("/api/readings/{resident_id}")
+def resident_reading(resident_id: str, input: ReadingInput):
+    return call(lambda: english_reading(store.get_resident(resident_id)["chart"], input.focus))
 
 
 @app.get("/api/mylife/templates")
 def mylife_templates():
     root = ROOT / "sources" / "mylife-vault" / "templates"
-    return {"templates": [{"name": path.stem, "text": path.read_text(encoding="utf-8")} for path in sorted(root.glob("*.md"))],
-            "usage": "Optional resident-owned resources; none governs the ecosystem."}
+    return {"templates": [{"name": path.stem, "text": path.read_text(encoding="utf-8"),
+                               "english_guide": MYLIFE_GUIDES.get(path.stem, "Optional source resource; use only the parts that serve your own direction.")}
+                              for path in sorted(root.glob("*.md"))],
+            "usage": "English guides are provided for every template. Complete original source text remains unchanged; none governs the ecosystem."}
 
 
 @app.get("/api/mylife/{resident_id}")
@@ -474,7 +511,9 @@ def review_decision(decision_id: str, input: DecisionReviewInput):
 
 @app.get("/api/coach")
 def coach_catalog():
-    return {"workflows": sage_catalog(), "optional": True, "governing": False}
+    return {"workflows": [{**workflow, "english_guide": COACH_GUIDES.get(workflow["skill"], "Optional specialized workflow; follow only what serves your context.")}
+                              for workflow in sage_catalog()],
+            "optional": True, "governing": False}
 
 
 @app.get("/api/coach/{resident_id}/sessions")
