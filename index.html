@@ -18,6 +18,7 @@
     <nav class="desktop-nav" aria-label="Primary navigation">
       <button class="nav-button active" data-view-target="network">Network</button>
       <button class="nav-button" data-view-target="ideas">Ideas</button>
+      <button class="nav-button" data-view-target="daily">Daily</button>
       <button class="nav-button" data-view-target="cultivation">Cultivation</button>
       <button class="nav-button" data-view-target="experiments">Experiments <span id="experimentCount">0</span></button>
     </nav>
@@ -82,6 +83,89 @@
         <h2>Prediction ledger</h2><span id="predictionCount">0 records</span>
       </div>
       <div id="predictionLedger" class="prediction-ledger"></div>
+    </section>
+
+    <section id="dailyView" class="view" aria-labelledby="dailyTitle" hidden>
+      <div class="section-heading compact">
+        <div>
+          <p class="index-label">DAILY RECORD / RESIDENT OBSERVATIONS</p>
+          <h1 id="dailyTitle">A day becomes evidence.</h1>
+          <p class="lede">Check in without outsourcing the observation. Your note stays attached to its date and can become exact-verifiable evidence for the next cultivation review. Nothing here is scored as scientific validation.</p>
+        </div>
+      </div>
+      <div class="cultivation-selector">
+        <label for="dailyResident">Resident recording this day</label>
+        <select id="dailyResident"></select>
+      </div>
+      <div id="dailyEmpty" class="empty-inline" hidden>
+        <p>Add a resident before recording a daily check-in.</p>
+        <button class="text-action" id="dailyAddButton" type="button">Add resident</button>
+      </div>
+      <div id="dailyContent" hidden>
+        <div class="checkin-layout">
+          <form id="dailyLogForm" class="checkin-form">
+            <div class="daily-form-heading">
+              <div><p class="index-label">ONE RECORD PER RESIDENT / DATE</p><h2>How was today?</h2></div>
+              <span id="dailySaveState" class="status">New record</span>
+            </div>
+            <label for="dailyLogDate">Check-in date</label>
+            <input id="dailyLogDate" name="log_date" type="date" required>
+            <div class="score-control">
+              <div class="score-label"><label for="resonanceScore">Resonance</label><output id="resonanceScoreValue" for="resonanceScore">2 / 4</output></div>
+              <input id="resonanceScore" name="resonance_score" type="range" min="0" max="4" step="1" value="2">
+              <div class="range-scale" aria-hidden="true"><span>0 · absent</span><span>4 · strong</span></div>
+            </div>
+            <div class="score-control">
+              <div class="score-label"><label for="moodScore">Mood</label><output id="moodScoreValue" for="moodScore">2 / 4</output></div>
+              <input id="moodScore" name="mood_score" type="range" min="0" max="4" step="1" value="2">
+              <div class="range-scale" aria-hidden="true"><span>0 · low</span><span>4 · high</span></div>
+            </div>
+            <label for="dailyNote">Reflection <span class="optional-label">optional</span></label>
+            <textarea id="dailyNote" name="note" rows="5" maxlength="5000" placeholder="What actually happened? Specific observations can be verified later."></textarea>
+            <fieldset class="daily-tags">
+              <legend>Tags <span class="optional-label">up to 15</span></legend>
+              <div id="dailyTagList" class="tag-list"></div>
+            </fieldset>
+            <p class="form-note">Saving the same resident and date updates that check-in while preserving its original ID and creation time. Data remains in local SQLite; no old external app service is called.</p>
+            <button class="primary-action full" id="saveDailyLogButton" type="submit">Save daily check-in</button>
+          </form>
+          <section class="daily-history" aria-labelledby="dailyHistoryTitle">
+            <div class="daily-section-heading"><div><p class="index-label">ACTUAL LOCAL RECORDS</p><h2 id="dailyHistoryTitle">Check-in history</h2></div><span id="dailyLogCount">0 records</span></div>
+            <div id="dailyLogHistory" aria-live="polite"></div>
+          </section>
+        </div>
+
+        <section class="pods-section" aria-labelledby="podsTitle">
+          <div class="daily-section-heading pods-heading">
+            <div><p class="index-label">RESONANCE NETWORK / LOCAL PODS</p><h2 id="podsTitle">Small rooms, real messages.</h2><p>Pods use actual local members and stored messages. There is no automatic matching, imported demo conversation, or fabricated sync rate.</p></div>
+            <button class="play-button" id="togglePodComposer" type="button" aria-expanded="false" aria-controls="podComposer">Create a pod</button>
+          </div>
+          <form id="podComposer" class="pod-composer" hidden>
+            <div class="form-grid">
+              <div><label for="podName">Pod name</label><input id="podName" name="name" required maxlength="120" autocomplete="off" placeholder="Name this room"></div>
+              <div><label for="podTheme">Resonance theme</label><input id="podTheme" name="resonance_theme" required maxlength="200" autocomplete="off" placeholder="What brings this pod together?"></div>
+            </div>
+            <label for="podDescription">Description</label>
+            <textarea id="podDescription" name="description" required maxlength="2000" rows="3" placeholder="What will members do here?"></textarea>
+            <label for="podGuidance">Guidance <span class="optional-label">optional</span></label>
+            <textarea id="podGuidance" name="guidance" maxlength="2000" rows="3" placeholder="A clear agreement for participation"></textarea>
+            <div class="pod-form-footer"><p class="form-note">You join automatically as the first member. Other residents must join before posting.</p><button class="primary-action" id="createPodButton" type="submit">Create local pod</button></div>
+          </form>
+          <div class="pods-layout">
+            <div id="podList" class="pod-list" aria-live="polite"></div>
+            <section id="podConversation" class="pod-conversation" aria-labelledby="podConversationTitle" hidden>
+              <div id="podConversationMeta"></div>
+              <div id="podMessages" class="pod-messages" aria-live="polite"></div>
+              <form id="podMessageForm" class="pod-message-form">
+                <label for="podMessage">Message as <span id="podMessageResident"></span></label>
+                <textarea id="podMessage" name="message" rows="3" required minlength="1" maxlength="4000" placeholder="Write a real message to this pod"></textarea>
+                <button class="primary-action full" id="sendPodMessageButton" type="submit">Store message</button>
+              </form>
+              <p id="podJoinPrompt" class="form-note" hidden>Join this pod before sending a message.</p>
+            </section>
+          </div>
+        </section>
+      </div>
     </section>
 
     <section id="cultivationView" class="view" aria-labelledby="cultivationTitle" hidden>
@@ -174,13 +258,14 @@
   </main>
 
   <footer>
-    <span>AUTOMIND / RESONANCE NETWORK r1.2</span>
+    <span>AUTOMIND / RESONANCE NETWORK r1.3</span>
     <span id="sourceCommit">Source commit loading</span>
   </footer>
 
   <nav class="mobile-nav" aria-label="Mobile navigation">
     <button class="nav-button active" data-view-target="network">Network</button>
     <button class="nav-button" data-view-target="ideas">Ideas</button>
+    <button class="nav-button" data-view-target="daily">Daily</button>
     <button class="nav-button" data-view-target="cultivation">Cultivation</button>
     <button class="nav-button" data-view-target="experiments">Experiments</button>
   </nav>
