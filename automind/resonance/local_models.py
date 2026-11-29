@@ -85,6 +85,7 @@ class LocalQwenModels:
         return {
             mid: {
                 **item,
+                "weights_url": f"https://huggingface.co/{item['repo']}",
                 "on": self.active.get(item["task"]) == mid,
                 "installed": self.installed(mid),
                 "runtime_ready": item["runtime"] == "text",
