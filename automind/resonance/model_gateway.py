@@ -11,23 +11,25 @@ def openai_configured() -> bool:
     return bool(os.environ.get("OPENAI_API_KEY")) and os.environ.get("OPENAI_API_KEY") != "YOUR_APY_KEY"
 
 
-def ready(task: str) -> bool:
-    return models.ready(task) or openai_configured()
+def ready(task: str, allow_remote: bool = False) -> bool:
+    """Remote inference is never selected implicitly."""
+    return models.ready(task) or (allow_remote and openai_configured())
 
 
-def provider(task: str) -> str:
+def provider(task: str, allow_remote: bool = False) -> str:
     if models.ready(task):
         item = models.active_model(task)
         return f"Local {item['name']}"
-    if openai_configured():
-        return f"AutoMind remote · {os.environ.get('AUTOMIND_RESONANCE_MODEL', 'gpt-4.1-mini')}"
+    if allow_remote and openai_configured():
+        return f"AutoMind remote (explicit opt-in) · {os.environ.get('AUTOMIND_RESONANCE_MODEL', 'gpt-4.1-mini')}"
     return "not ready"
 
 
-def query(*, task: str, system_message: Any, user_message: Any, model: str,
+def query(*, task: str, system_message: Any, user_message: Any, model: str = "local-qwen",
           temperature: float | None = None, max_tokens: int | None = None,
-          func_spec=None, max_iterations: int = 3, valid_check=None, **model_kwargs):
-    """Keep AutoMind's query contract while routing installed models locally."""
+          func_spec=None, max_iterations: int = 1, valid_check=None,
+          allow_remote: bool = False, **model_kwargs):
+    """Keep AutoMind's contract while requiring explicit remote opt-in."""
     if models.ready(task):
         if func_spec is not None:
             raise ValueError("Local Qwen function calling is not wired for this path")
@@ -39,9 +41,9 @@ def query(*, task: str, system_message: Any, user_message: Any, model: str,
                 return output
             last_error = output
         raise RuntimeError(f"Local Qwen did not return a valid response after {max_iterations} attempts: {last_error}")
-    if openai_configured():
+    if allow_remote and openai_configured():
         from ..backend import query as automind_query
         return automind_query(system_message=system_message, user_message=user_message, model=model,
                               temperature=temperature, max_tokens=max_tokens, func_spec=func_spec,
                               max_iterations=max_iterations, valid_check=valid_check, **model_kwargs)
-    raise RuntimeError(f"No model is ready for {task}. Install and enable a local Qwen model, or configure OpenAI explicitly.")
+    raise RuntimeError(f"No enabled local Qwen model is ready for {task}; no remote fallback was used.")

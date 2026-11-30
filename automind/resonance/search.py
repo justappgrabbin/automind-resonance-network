@@ -24,20 +24,18 @@ class ExperienceAgent(Agent):
     def _verify(self, node, exec_result=None):
         if exec_result is not None:
             node.absorb_exec_result(exec_result)
+        from .evaluation import evaluate_experience_file
         artifact = self.cfg.workspace_dir / "submission" / "experience.json"
-        try:
-            data = json.loads(artifact.read_text())
-            assert isinstance(data["prediction"]["statement"], str)
-            assert isinstance(data["experience"]["config"]["rounds"], int)
-            assert len(data["experience"]["config"]["options"]) == 2
-            assert data["prediction"]["target_option"] in data["experience"]["config"]["options"]
+        evaluation = evaluate_experience_file(artifact)
+        node.evaluation = evaluation
+        if evaluation["valid"]:
             node.is_buggy = False
-            node.metric = MetricValue(1.0, maximize=True)
-            node.analysis = "Validated prediction-first Resonance experience artifact."
-        except Exception as error:
+            node.metric = MetricValue(evaluation["quality"], maximize=True)
+            node.analysis = json.dumps(evaluation, ensure_ascii=False)
+        else:
             node.is_buggy = True
             node.metric = WorstMetricValue()
-            node.analysis = f"Invalid experience artifact: {error}"
+            node.analysis = json.dumps(evaluation, ensure_ascii=False)
         return node
 
 
@@ -60,9 +58,11 @@ class ResonanceSearch:
             "Create ./submission/experience.json for a playable prediction-first social experiment. "
             "The JSON must contain prediction.statement, prediction.target_option, and experience.config "
             "with rounds, instructions, exactly two options, and concrete prompts. Use the supplied resident.json "
-            f"as hypothesis-generating input. Preserve and develop this unfinished idea: {idea}"
+            "as hypothesis-generating input. Use all thirteen canonical address fields and the supplied MyLife assistance brief where relevant. "
+            f"Preserve and develop this unfinished idea: {idea}"
         )
-        cfg.eval = "A valid experience.json artifact scores 1.0; invalid artifacts are buggy."
+        cfg.eval = ("Evaluate structural validity, real executability, neutrality, thirteen-field traceability, "
+                    "resident relevance and functional usefulness independently. Schema validity alone never scores 1.0.")
         cfg.agent.planner.model = model
         cfg.agent.coder.model = model
         cfg.agent.improver.model = model
