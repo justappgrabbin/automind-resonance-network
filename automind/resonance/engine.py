@@ -1,196 +1,161 @@
-"""Idea-to-experiment engine wired to AutoMind's actual model backend."""
+"""Traceable, model-assisted research designs with sealed observation.
+
+Deterministic astronomy, wheel arithmetic, persistence and outcome evaluation are
+native. Qwen is used only for language/code generation. No hash/parity draft,
+silent schema repair, or automatic remote inference is permitted here.
+"""
 from __future__ import annotations
 
-import hashlib
 import json
-import os
+import re
 from typing import Any
 
-from .chart import GATE_ORDER
 from .local_models import models
-from .model_gateway import openai_configured, provider, query, ready
 
-GATE_NAMES = {
-    1:"Creative expression",2:"Direction",3:"Ordering change",4:"Formulation",5:"Patterns",6:"Boundaries",7:"Guidance",8:"Contribution",
-    9:"Focus",10:"Individual behavior",11:"Ideas",12:"Expression",13:"Listening",14:"Resources",15:"Extremes",16:"Experimentation",
-    17:"Opinions",18:"Correction",19:"Approach",20:"Present action",21:"Control",22:"Openness",23:"Insight",24:"Reflection",
-    25:"Acceptance",26:"Influence",27:"Care",28:"Purposeful risk",29:"Commitment",30:"Desire",31:"Leadership",32:"Continuity",
-    33:"Retreat",34:"Power",35:"Experience",36:"Crisis response",37:"Cooperation",38:"Opposition",39:"Provocation",40:"Solitude",
-    41:"Imagination",42:"Completion",43:"Breakthrough",44:"Pattern recognition",45:"Distribution",46:"Embodiment",47:"Realization",48:"Depth",
-    49:"Rejection",50:"Values",51:"Initiative",52:"Stillness",53:"Beginnings",54:"Aspiration",55:"Mood",56:"Stimulation",
-    57:"Intuitive response",58:"Improvement",59:"Connection",60:"Limitation",61:"Inner truth",62:"Details",63:"Doubt",64:"Possibility",
-}
-
-
-def live_model_configured(task: str = "ideas") -> bool:
-    """True when a local Qwen or an explicitly configured remote model can run."""
-    return ready(task)
+PREDICTION_RULES = """You are designing one narrow, neutral, testable research experience.
+Return ONLY one JSON object with this exact shape:
+{"prediction":{"statement":"...","target_option":"...","alternative_option":"...","operator":">=","expected_value":0.6},"experience":{"title":"...","kind":"choice-field","config":{"rounds":5,"instructions":"...","options":["...","..."],"prompts":["...","...","...","...","..."]}}}
+Requirements:
+- This is a computational hypothesis, never a fact, diagnosis, instruction, judgment, or general claim about a person.
+- The prediction must concern only the supplied session and be capable of contradiction by observed choices.
+- Exactly two neutral options; target_option must exactly equal one option and alternative_option the other.
+- Five concise, distinct, non-leading prompts. Do not reveal which option is predicted in the participant instructions or prompts.
+- expected_value must be greater than 0.5 and less than 1.
+- Do not invent observations, supporting evidence, or empirical validation.
+"""
 
 
-def _basis(resident: dict, layer: str, planet: str, source: str) -> dict:
-    return {"source": source, "layer": layer, "planet": planet, "coordinate": resident["chart"][layer][planet]}
+def _json_object(text: str) -> dict[str, Any]:
+    """Parse model JSON strictly; never synthesize missing fields or options."""
+    candidate = text.strip()
+    if candidate.startswith("```"):
+        candidate = re.sub(r"^```(?:json)?\s*|\s*```$", "", candidate, flags=re.I | re.S).strip()
+    value = json.loads(candidate)
+    if not isinstance(value, dict):
+        raise ValueError("Model output is not a JSON object")
+    return value
 
 
-def _design(statement: str, target: str, alternative: str, title: str, basis: dict, rounds: int = 5) -> dict:
+def _basis(resident: dict[str, Any], layer: str, planet: str, source: str) -> dict[str, Any]:
+    position = resident["chart"][layer][planet]
     return {
-        "prediction": {
-            "statement": statement, "target_option": target, "operator": ">=", "expected_value": 0.6, "basis": basis,
-        },
-        "experience": {
-            "title": title, "kind": "choice-field",
-            "config": {
-                "rounds": rounds,
-                "instructions": "Choose the option that most closely matches what you would do. There is no preferred answer.",
-                "options": [target, alternative],
-                "prompts": [
-                    f"Round {index + 1}: a new situation presents the same underlying choice." for index in range(rounds)
-                ],
-            },
-        },
+        "source": source,
+        "dimension": position["stellar_address"]["dimension"],
+        "layer": layer,
+        "planet": planet,
+        "stellar_address": position["stellar_address"],
+        "scope": "one prerecorded session only; no general behavioral claim",
+        "epistemic_status": "model-generated computational hypothesis; not an observation or empirical finding",
+        "evidence": "No outcome exists at sealing time. Subsequent observations may support or contradict this expectation.",
     }
 
 
-def initial_designs(resident: dict) -> list[dict]:
-    """Chart creation is not evidence for an automatic behavioral prediction.
-
-    Historical prediction records remain intact. New experiments begin only from a
-    resident's explicit research idea, never coordinate parity.
-    """
-    return []
-
-
-def _validate_live_design(item: dict, resident: dict, idea: str, engine_name: str, repair: bool = False) -> dict:
-    prediction = item["prediction"]
-    experience = item["experience"]
-    config = experience["config"]
-    raw_options = config.get("options", [])
-    if not isinstance(raw_options, list):
-        raw_options = []
-    options = list(dict.fromkeys(str(option).strip() for option in raw_options if str(option).strip()))
-    notes = []
-    if len(options) != 2:
-        if not repair:
-            raise ValueError("Each experience needs two distinct options")
-        if not options:
-            target = str(prediction.get("target_option", "")).strip() or "Follow the initial approach"
-            options = [target]
-        if len(options) == 1:
-            options.append("Choose a different approach")
-        options = options[:2]
-        notes.append("validator repaired the model output to two distinct playable options")
-    config["options"] = options
-    if prediction.get("target_option") not in options:
-        if not repair:
-            raise ValueError("Prediction target must be one of the experience options")
-        prediction["target_option"] = options[0]
-        notes.append("target aligned to first model-generated option")
-    config["rounds"] = max(3, min(12, int(config.get("rounds", 5))))
-    config["prompts"] = list(config.get("prompts", []))[: config["rounds"]]
-    while len(config["prompts"]) < config["rounds"]:
-        config["prompts"].append(f"Round {len(config['prompts']) + 1}: apply the choice to a new situation.")
-        notes.append("missing round prompt supplied by validator")
-    prediction["expected_value"] = max(0.0, min(1.0, float(prediction.get("expected_value", 0.6))))
-    prediction["operator"] = prediction.get("operator", ">=")
-    if prediction["operator"] not in (">=", "<=", "=="):
-        prediction["operator"] = ">="
-    statement = str(prediction.get("statement", "")).strip()
-    if repair and (not statement or statement.endswith("?")):
-        prediction["statement"] = f"{resident['name']} will select '{prediction['target_option']}' on at least 60% of rounds in {experience.get('title', 'this experience')}."
-        notes.append("question rewritten as a prerecorded prediction by validator")
-    if repair and str(config.get("instructions", "")).lower() in ("neutral instructions", ""):
-        config["instructions"] = "Choose the option that most closely matches what you would do. There is no preferred answer."
-        notes.append("neutral instructions supplied by validator")
-    prediction["basis"] = {"source": "automind-idea-engine", "idea": idea, "resident_id": resident["id"], "model": engine_name,
-                           "validation_notes": notes}
-    experience["kind"] = "choice-field"
-    return {"prediction": prediction, "experience": experience}
-
-
-def _model_resident(resident: dict) -> dict:
-    """Compact hypothesis input; the complete chart remains untouched in storage."""
-    fields = ("gate", "line", "color", "tone", "base", "zodiac", "house")
-    return {
-        "name": resident["name"],
-        "coordinates": {
-            layer: {planet: {key: coordinate[key] for key in fields if key in coordinate}
-                    for planet, coordinate in resident["chart"][layer].items()}
-            for layer in ("personality", "design")
-        },
-    }
-
-
-def _local_qwen_design(raw_idea: str, resident: dict, engine_name: str, source_context: dict | None = None) -> dict:
-    anchors = {f"{layer} {planet}": resident["chart"][layer][planet]
-               for layer in ("personality", "design") for planet in ("Sun", "Earth")}
-    coordinates = {name: {key: coordinate[key] for key in ("gate", "line", "color", "tone", "base")}
-                   for name, coordinate in anchors.items()}
-    system = """Return only one valid JSON object in exactly this shape:
-{"prediction":{"statement":"one testable sentence","target_option":"first choice","operator":">=","expected_value":0.6},"experience":{"title":"short title","kind":"choice-field","config":{"rounds":3,"instructions":"Choose freely; there is no preferred answer.","options":["first choice","second choice"],"prompts":["concrete situation 1","concrete situation 2","concrete situation 3"]}}}
-Replace every example value with content specific to the idea. Use three distinct concrete prompts. The target_option must exactly equal one options value. Do not add markdown."""
-    user = {"unfinished_idea": raw_idea, "resident_name": resident["name"], "hypothesis_coordinates": coordinates,
-            "instruction": "Create one three-round experience. State a prediction, not a question."}
-    if source_context:
-        user["verified_prior_idea_quotes"] = source_context.get("evidence", [])
-        user["decision_cabinet_knowledge"] = source_context.get("cabinet", {}).get("digest")
-        user["sage_coach_method"] = source_context.get("sage")
-    response = query(task="ideas", system_message=system, user_message=user,
-                     model=models.active_model("ideas")["repo"], temperature=0, max_tokens=500)
-    parsed = json.loads(response.strip().removeprefix("```json").removesuffix("```").strip())
-    if isinstance(parsed, list):
-        parsed = parsed[0]
-    design = _validate_live_design(parsed, resident, raw_idea, engine_name, repair=True)
-    if source_context:
-        design["prediction"]["basis"]["bundled_sources"] = {
-            "evidence_verified": source_context.get("evidence_verified", False),
-            "evidence_source_ids": [item["sourceId"] for item in source_context.get("evidence", [])],
-            "decision_cabinet_knowledge_ids": source_context.get("cabinet", {}).get("knowledge_ids", []),
-            "sage_coach_skill": (source_context.get("sage") or {}).get("skill"),
-        }
+def _validate_design(design: dict[str, Any]) -> dict[str, Any]:
+    if set(design) != {"prediction", "experience"}:
+        raise ValueError("Model JSON must contain only prediction and experience")
+    prediction, experience = design["prediction"], design["experience"]
+    if not isinstance(prediction, dict) or not isinstance(experience, dict):
+        raise ValueError("Prediction and experience must be objects")
+    statement = prediction.get("statement")
+    target, alternative = prediction.get("target_option"), prediction.get("alternative_option")
+    expected = prediction.get("expected_value")
+    config = experience.get("config")
+    if not isinstance(statement, str) or not statement.strip():
+        raise ValueError("Model returned no prediction statement")
+    if not isinstance(target, str) or not isinstance(alternative, str) or not target.strip() or target == alternative:
+        raise ValueError("Model returned invalid alternatives")
+    if prediction.get("operator") != ">=" or not isinstance(expected, (int, float)) or isinstance(expected, bool) or not 0.5 < expected < 1:
+        raise ValueError("Model returned an invalid expectation")
+    if experience.get("kind") != "choice-field" or not isinstance(experience.get("title"), str) or not experience["title"].strip():
+        raise ValueError("Model returned an invalid experience")
+    if not isinstance(config, dict) or config.get("rounds") != 5:
+        raise ValueError("Model must specify exactly five rounds")
+    options, prompts = config.get("options"), config.get("prompts")
+    if options != [target, alternative] and options != [alternative, target]:
+        raise ValueError("Model options do not exactly match the prediction alternatives")
+    if not isinstance(config.get("instructions"), str) or not config["instructions"].strip():
+        raise ValueError("Model returned no participant instructions")
+    if not isinstance(prompts, list) or len(prompts) != 5 or any(not isinstance(item, str) or not item.strip() for item in prompts):
+        raise ValueError("Model must return five nonempty prompts")
     return design
 
 
-def generate_from_idea(raw_idea: str, resident: dict, source_context: dict | None = None) -> tuple[list[dict], str]:
-    """Use local Qwen first, optional remote AutoMind second, otherwise an explicit draft."""
-    if models.ready("ideas"):
-        engine_name = provider("ideas") + " · schema-validated"
-        return [_local_qwen_design(raw_idea, resident, engine_name, source_context)], engine_name
-    if live_model_configured("ideas"):
-        from ..utils.response import extract_json
+def _design(statement: str, target: str, alternative: str, title: str, basis: dict[str, Any],
+            config: dict[str, Any] | None = None) -> dict[str, Any]:
+    return {
+        "prediction": {"statement": statement, "target_option": target, "operator": ">=", "expected_value": 0.6, "basis": basis},
+        "experience": {"title": title, "kind": "choice-field", "config": config or {
+            "rounds": 5,
+            "instructions": "Respond freely to each situation. There is no preferred answer and no score for you.",
+            "options": [target, alternative],
+            "prompts": [f"Independent situation {index}" for index in range(1, 6)],
+        }},
+    }
 
-        engine_name = provider("ideas")
-        model = os.environ.get("AUTOMIND_RESONANCE_MODEL", "gpt-4.1-mini")
-        system = {
-            "Role": "You are AutoMind designing falsifiable, playable social experiences from an unfinished research idea.",
-            "Requirements": [
-                "Return JSON only with a top-level designs array containing three designs.",
-                "Each design has prediction and experience objects.",
-                "prediction: statement, target_option, operator (>=, <=, ==), expected_value (0..1).",
-                "experience: title, kind='choice-field', config with rounds, instructions, exactly two options, and one concrete prompt per round.",
-                "Predict before observation. The target option must exactly match one option. Do not state that birth coordinates establish facts about a person.",
-                "Use the resident coordinates as hypothesis-generating input and retain the user's idea without replacing it with a generic personality test.",
-            ],
-            "Resident": _model_resident(resident),
+
+def generate(resident: dict[str, Any], raw_idea: str, automatic: bool = False) -> tuple[list[dict[str, Any]], str]:
+    task = "ideas"
+    if not models.wanted(task):
+        return [], "No research design generated: the local Qwen ideas model is switched off."
+    if not models.ready(task):
+        models.ensure(task)
+        job = models.job(task)
+        condition = "download started" if job["state"] == "downloading" else job.get("error") or "model weights are not installed"
+        return [], f"No research design generated: the designated local Qwen model is unavailable ({condition}). Retry after installation; no substitute output was created."
+    active = models.active_model(task)
+    layer, planet = ("personality", "Sun") if automatic else ("design", "Moon")
+    basis = _basis(resident, layer, planet, "local-qwen-automatic" if automatic else "local-qwen-resident-idea")
+    address = basis["stellar_address"]
+    context = {
+        "resident_name": resident["name"],
+        "canonical_stellar_address": address,
+        "proportion_of_perspective": resident["chart"].get("proportion_of_perspective"),
+        "resident_research_idea": None if automatic else raw_idea,
+        "task": "Propose an initial narrow hypothesis from this complete coordinate." if automatic else "Turn the resident's research idea into a narrow hypothesis connected explicitly to this complete coordinate.",
+    }
+    try:
+        text, elapsed, input_tokens, output_tokens, info = models.query(
+            task, PREDICTION_RULES, context, temperature=0.2, max_tokens=1100,
+        )
+        design = _validate_design(_json_object(text))
+        design["prediction"]["basis"] = basis
+        design["prediction"]["basis"]["generation"] = {
+            **info, "elapsed_seconds": round(elapsed, 3), "input_tokens": input_tokens,
+            "output_tokens": output_tokens, "strict_validation": True, "repair": False,
         }
-        response = query(task="ideas", system_message=system, user_message={"Unfinished idea": raw_idea, "Bundled source context": source_context},
-                         model=model, temperature=0.4, max_tokens=1000)
-        parsed = extract_json(response)
-        candidates = parsed if isinstance(parsed, list) else parsed["designs"]
-        designs = [_validate_live_design(item, resident, raw_idea, engine_name) for item in candidates[:3]]
-        if not designs:
-            raise ValueError("The model returned no usable designs")
-        return designs, engine_name
+        if not automatic:
+            design["prediction"]["basis"]["idea"] = raw_idea
+        return [design], f"Local Qwen research hypothesis generated with {active['name']}; strict JSON validated; no remote model used."
+    except Exception as error:
+        return [], f"No research design generated: local Qwen output could not be validated ({type(error).__name__}: {error}). No fallback or remote model was used."
 
-    if models.wanted("ideas"):
-        models.ensure("ideas")
-        download = models.job("ideas")
-        note = "download started" if download["state"] == "downloading" else download.get("error") or "not installed"
-    else:
-        note = "model switched off"
-    coordinate = resident["chart"]["personality"]["Sun"]
-    alternatives = ("explore an unfamiliar option", "use a familiar option")
-    digest = hashlib.sha256(raw_idea.encode()).digest()[0]
-    target, alternative = alternatives if digest % 2 else alternatives[::-1]
-    statement = f"During an experience derived from the idea '{raw_idea}', {resident['name']} will select '{target}' in at least 60% of rounds."
-    design = _design(statement, target, alternative, "Idea exploration", _basis(resident, "personality", "Sun", "local-deterministic-draft"))
-    design["prediction"]["basis"]["idea"] = raw_idea
-    return [design], f"Local deterministic draft · no model call claimed · Qwen {note}"
+
+def initial_designs(resident: dict[str, Any]) -> list[dict[str, Any]]:
+    """Generate a real model-assisted research design when local Qwen is ready."""
+    designs, _ = generate(resident, "", automatic=True)
+    return designs
+
+
+def from_idea(resident: dict[str, Any], raw_idea: str) -> tuple[list[dict[str, Any]], str]:
+    raw_idea = raw_idea.strip()
+    if not raw_idea:
+        raise ValueError("Describe an idea before generating a research design")
+    return generate(resident, raw_idea)
+
+
+def live_model_configured(task: str) -> bool:
+    """Report actual local readiness; a remote API key is not local readiness."""
+    return models.ready(task)
+
+
+def generate_from_idea(raw_idea: str, resident: dict[str, Any], source_context: dict[str, Any]) -> tuple[list[dict[str, Any]], str]:
+    """Preserve the r1.5 evidence-aware API while removing manufactured drafts."""
+    designs, notice = from_idea(resident, raw_idea)
+    for design in designs:
+        basis = design["prediction"]["basis"]
+        basis["evidence"] = source_context.get("evidence", [])
+        basis["evidence_verified"] = source_context.get("evidence_verified", False)
+        basis["decision_cabinet"] = source_context.get("cabinet", {})
+        if source_context.get("sage"):
+            basis["sage_coach"] = source_context["sage"]
+    return designs, notice
