@@ -159,8 +159,7 @@ class LocalQwenModels:
         self.jobs[mid] = {"state": "idle", "error": None}
         return self.status()[mid]
 
-    def _load(self, task: str):
-        mid = self.active[task]
+    def _load_id(self, mid: str):
         if not self.installed(mid):
             raise RuntimeError(f"{self.catalog[mid]['name']} is not installed")
         if mid not in self.loaded:
@@ -172,6 +171,35 @@ class LocalQwenModels:
             model = AutoModelForCausalLM.from_pretrained(folder, local_files_only=True, dtype=dtype).to(self.device).eval()
             self.loaded[mid] = (tokenizer, model)
         return self.loaded[mid]
+
+    def _load(self, task: str):
+        return self._load_id(self.active[task])
+
+    def exercise(self, key: str, prompt: str | None = None) -> dict:
+        """Run the exact selected local checkpoint, whether or not it is active."""
+        mid = self._id(key)
+        task = self.catalog[mid]["task"]
+        import torch
+        with self.lock:
+            tokenizer, model = self._load_id(mid)
+            prompt = prompt or ("Return a JSON object with one key named status and the value ready." if task == "ideas"
+                                else "Write a Python function add(a, b) that returns their sum, with a one-line docstring.")
+            messages = [{"role": "user", "content": prompt}]
+            rendered = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+            inputs = tokenizer(rendered, return_tensors="pt").to(self.device)
+            started = time.time()
+            with torch.no_grad():
+                output = model.generate(**inputs, max_new_tokens=100, do_sample=False,
+                                        pad_token_id=tokenizer.eos_token_id)
+            new_ids = output[0, inputs["input_ids"].shape[1]:]
+            text = tokenizer.decode(new_ids, skip_special_tokens=True).strip()
+            if not text:
+                raise RuntimeError("The local model returned an empty response")
+            return {"model_id": mid, "repo": self.catalog[mid]["repo"], "task": task,
+                    "provider": "local-qwen", "device": self.device, "prompt": prompt,
+                    "output": text, "elapsed_seconds": round(time.time() - started, 3),
+                    "input_tokens": int(inputs["input_ids"].shape[1]), "output_tokens": int(new_ids.shape[0]),
+                    "boundary": "Real local inference exercise only; generated code was not executed and no solution-quality claim is made."}
 
     @staticmethod
     def _text(message: Any) -> str:

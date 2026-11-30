@@ -185,12 +185,27 @@ class CultivationService:
             "sage": sage_context(query),
         }
 
+    def _development_plan(self, resident_id: str, profile: dict) -> dict:
+        personal = self.store.personal_profile(resident_id)
+        endeavor = next((item for item in self.store.list_endeavors(resident_id)
+                         if item.get("status") in {"active", "exploring"}), None)
+        return {
+            "objective": (endeavor or {}).get("purpose") or profile.get("quarter_goal") or profile.get("north_star"),
+            "next_action": (endeavor or {}).get("next_action") or "Choose one observable action toward the resident-defined objective",
+            "focus_block": personal.get("availability") or "Resident-chosen realistic focus block",
+            "skills_to_contribute": personal.get("skills", ""),
+            "support": profile.get("sounding_board") or "Resident-chosen reviewer or collaborator",
+            "observation": "The resident records the actual attempt and result; the service never marks it complete.",
+            "boundary": "Practical planning aid, separate from the sealed research expectation; not a compulsory instruction.",
+        }
+
     def run_cycle(self, resident_id: str, trigger: str) -> dict:
         with self.lock:
             resident = self.store.get_resident(resident_id)
             profile = self.store.cultivation_profile(resident_id)
             if not profile or not profile["enabled"]:
                 return self.state(resident_id)
+            development_plan = self._development_plan(resident_id, profile)
             predictions = [p for p in self.store.list_predictions(resident_id) if p["basis"].get("source") == SOURCE]
             open_prediction = next((p for p in predictions if not p.get("outcome")), None)
             if open_prediction:
@@ -198,6 +213,7 @@ class CultivationService:
                     "reason": "A cultivation prediction is still awaiting human observation; no duplicate or self-observation created.",
                     "layer": open_prediction["basis"]["layer"], "dose": open_prediction["basis"]["dose"],
                     "policy": SOURCE,
+                    "development_plan": development_plan,
                 }
                 previous = self.store.list_cultivation_cycles(resident_id, limit=1)
                 if previous and previous[0]["prediction_id"] == open_prediction["id"] and previous[0]["status"] == "waiting_for_observation":
@@ -256,6 +272,7 @@ class CultivationService:
             saved = self.store.add_design(resident_id, None, design)
             decision = {
                 "reason": reason, "layer": layer, "dose": dose, "policy": SOURCE,
+                "development_plan": development_plan,
                 "source_provenance": {key: basis[key] for key in (
                     "mylife_vault", "evidence_verified", "evidence_source_ids",
                     "decision_cabinet_knowledge_ids", "sage_coach_skill", "bazi_coordinate_present")},

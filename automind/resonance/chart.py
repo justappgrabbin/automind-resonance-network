@@ -15,6 +15,17 @@ import swisseph as swe
 from timezonefinder import TimezoneFinder
 
 GATE_WIDTH = 5.625  # 5 degrees 37 minutes 30 seconds
+ADDRESS_FIELDS = (
+    "dimension", "planet", "zodiac", "gate", "line", "color", "tone", "base",
+    "degree", "minute", "second", "arc_second", "house",
+)
+DIMENSIONS = {
+    "Movement": {"question": "WHEN", "role": "Timed positions and transformations."},
+    "Evolution": {"question": "WHY", "role": "Traceable transformations and research expectations."},
+    "Being": {"question": "WHO", "role": "Personality-coordinate perspective."},
+    "Design": {"question": "WHAT", "role": "Design-coordinate perspective."},
+    "Space": {"question": "WHERE", "role": "Relational house perspective arising from the other dimensions."},
+}
 GATE_ORDER = [
     41, 19, 13, 49, 30, 55, 37, 63, 22, 36, 25, 17, 21, 51, 42, 3,
     27, 24, 2, 23, 8, 20, 16, 35, 45, 12, 15, 52, 39, 53, 62, 56,
@@ -46,7 +57,39 @@ def _dms(value: float) -> dict[str, int | float]:
     minutes_full = (value - degrees) * 60
     minutes = int(minutes_full)
     seconds = (minutes_full - minutes) * 60
-    return {"degree": degrees, "minute": minutes, "second": round(seconds, 6)}
+    return {
+        "degree": degrees, "minute": minutes, "second": round(seconds, 6),
+        "arc_second": round(value * 3600, 6),
+    }
+
+
+def stellar_address(position: dict[str, Any], dimension: str) -> dict[str, Any]:
+    """Thirteen dependent fields, retained individually and never summed."""
+    if dimension not in DIMENSIONS:
+        raise ValueError(f"Unknown macro dimension: {dimension}")
+    address = {field: position[field] for field in ADDRESS_FIELDS if field != "dimension"}
+    return {
+        "dimension": dimension, **address,
+        "field_order": list(ADDRESS_FIELDS),
+        "epistemic_status": "calculated position within a source-defined framework",
+        "dependencies": position["derivation"],
+    }
+
+
+def proportion_of_perspective(chart: dict[str, Any]) -> dict[str, Any]:
+    """Five linked views over shared coordinates, not isolated information owners."""
+    references = {
+        "Movement": {"coordinate_scope": "timed transit and birth epochs", "epoch": chart["utc_datetime"]},
+        "Evolution": {"coordinate_scope": "design-to-personality transformations and sealed research revisions", "design_epoch": chart["design_utc_datetime"], "being_epoch": chart["utc_datetime"]},
+        "Being": {"coordinate_scope": "personality", "address_count": len(chart["personality"])},
+        "Design": {"coordinate_scope": "design", "address_count": len(chart["design"])},
+        "Space": {"coordinate_scope": "houses derived independently for personality and design", "house_system": "Placidus"},
+    }
+    return {
+        name: {**DIMENSIONS[name], **references[name],
+               "implementation": "A view over shared coordinates and transformations; not an exclusive information owner."}
+        for name in DIMENSIONS
+    }
 
 
 def _house(longitude: float, cusps: tuple[float, ...]) -> int:
@@ -75,6 +118,7 @@ def coordinate(planet: str, longitude: float, cusps: tuple[float, ...]) -> dict[
     tone_arc = color_arc % tone_width
     base = int(tone_arc / base_width) + 1
     sign_index = int(longitude / 30)
+    dms = _dms(longitude % 30)
     return {
         "planet": planet,
         "longitude": round(longitude, 9),
@@ -84,13 +128,21 @@ def coordinate(planet: str, longitude: float, cusps: tuple[float, ...]) -> dict[
         "color": color,
         "tone": tone,
         "base": base,
-        "degree_minute_second": _dms(longitude % 30),
+        **dms,
+        "degree_minute_second": dms,
         "gate_arc_seconds": round(within_gate * 3600, 6),
         "house": _house(longitude, cusps),
+        "derivation": {
+            "gate_width_degrees": GATE_WIDTH,
+            "nested_divisions": {"line": 6, "color": 6, "tone": 6, "base": 5},
+            "base_width_arc_seconds": round(base_width * 3600, 6),
+            "wheel_base_intervals": 69120,
+            "dependencies": "Line, Color, Tone and Base are nested residues of longitude, not independent variables.",
+        },
     }
 
 
-def _positions(jd: float, cusps: tuple[float, ...]) -> dict[str, dict[str, Any]]:
+def _positions(jd: float, cusps: tuple[float, ...], dimension: str) -> dict[str, dict[str, Any]]:
     values: dict[str, dict[str, Any]] = {}
     sun_longitude = 0.0
     for name, code in PLANETS.items():
@@ -102,8 +154,10 @@ def _positions(jd: float, cusps: tuple[float, ...]) -> dict[str, dict[str, Any]]
             sun_longitude = longitude
         values[name] = coordinate(name, longitude, cusps)
         values[name]["speed"] = result[0][3]
+        values[name]["stellar_address"] = stellar_address(values[name], dimension)
     values["Earth"] = coordinate("Earth", sun_longitude + 180, cusps)
     values["Earth"]["speed"] = values["Sun"]["speed"]
+    values["Earth"]["stellar_address"] = stellar_address(values["Earth"], dimension)
     # Keep the primary ordering explicit, including Earth after the Sun.
     return {name: values[name] for name in PLANETS}
 
@@ -177,22 +231,35 @@ def calculate_chart(birth_date: str, birth_time: str, place: str) -> dict[str, A
     design_cusps, design_angles = swe.houses_ex(
         design_jd, location["latitude"], location["longitude"], b"P"
     )
-    return {
+    design_utc = swe.revjul(design_jd, swe.GREG_CAL)
+    design_hour = int(design_utc[3])
+    design_minute = int((design_utc[3] - design_hour) * 60)
+    design_second = round((((design_utc[3] - design_hour) * 60) - design_minute) * 60, 6)
+    chart = {
         "schema": "resonance.chart.v1",
         "birth_input": {"date": birth_date, "time": birth_time, "place": place},
         "location": location,
         "utc_datetime": utc.isoformat(),
+        "design_utc_datetime": f"{design_utc[0]:04d}-{design_utc[1]:02d}-{design_utc[2]:02d}T{design_hour:02d}:{design_minute:02d}:{design_second:09.6f}+00:00",
         "calculation": {
             "engine": "Swiss Ephemeris",
             "gate_width_degrees": GATE_WIDTH,
             "design_solar_offset_degrees": 88.0,
             "house_system": "Placidus",
         },
-        "personality": _positions(personality_jd, personality_cusps),
-        "design": _positions(design_jd, design_cusps),
+        "personality": _positions(personality_jd, personality_cusps, "Being"),
+        "design": _positions(design_jd, design_cusps, "Design"),
         "angles": {
             "personality": list(personality_angles),
             "design": list(design_angles),
         },
         "houses": {"personality": list(personality_cusps), "design": list(design_cusps)},
+        "address_contract": {
+            "field_order": list(ADDRESS_FIELDS),
+            "wheel": {"degrees": 360, "gates": 64, "lines": 384, "colors": 2304, "tones": 13824, "bases": 69120},
+            "boundary": "69,120 is the Base-level wheel implementation, not the full Stellar Proximology state space.",
+        },
+        "epistemic_status": "deterministic astronomical and wheel calculations; interpretations and behavioral hypotheses remain separate",
     }
+    chart["proportion_of_perspective"] = proportion_of_perspective(chart)
+    return chart

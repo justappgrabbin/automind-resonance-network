@@ -144,6 +144,7 @@ def relationship(left_chart: dict, right_chart: dict) -> dict[str, Any]:
             if not ({a, b} <= lg or {a, b} <= rg):
                 electromagnetic.append([a, b])
     new_channels = [[a, b] for a, b in CHANNELS if {a, b} <= composite and not ({a, b} <= lg or {a, b} <= rg)]
+    combined_defined_centers = sorted({gate_center(gate) for a, b in CHANNELS if {a, b} <= composite for gate in (a, b)})
     same = []
     for la in left["activations"]:
         for ra in right["activations"]:
@@ -153,7 +154,8 @@ def relationship(left_chart: dict, right_chart: dict) -> dict[str, Any]:
     return {
         "schema": "resonance.human-design.relationship.v1", "composite_gates": sorted(composite),
         "shared_gates": sorted(lg & rg), "electromagnetic_channels": electromagnetic,
-        "new_composite_channels": new_channels, "same_gate_activations": same,
+        "new_composite_channels": new_channels, "combined_defined_centers": combined_defined_centers,
+        "same_gate_activations": same,
         "left": {key: left[key] for key in ("type", "authority", "profile", "defined_centers")},
         "right": {key: right[key] for key in ("type", "authority", "profile", "defined_centers")},
         "interpretation_boundary": "These are chart-structure relationships, not compatibility scores or predictions about people.",
