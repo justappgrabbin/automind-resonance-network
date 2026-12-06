@@ -39,6 +39,19 @@ class AssistanceService:
         for index, result in enumerate(knowledge["results"]):
             sources.append({"id": f"knowledge-{result['chunk_id']}", "kind": "verbatim-document-quote",
                             "text": result["quote"], "metadata": {"document_id": result["document_id"], "title": result["document_title"], "sequence": result["sequence"]}})
+        for consultation in self.store.list_hd_consultations(resident_id, limit=12):
+            sources.append({
+                "id": f"hd-consultation-{consultation['id']}",
+                "kind": "native-human-design-consultation",
+                "text": f"Question: {consultation['question']}\nAnswer: {consultation['answer']}",
+                "metadata": {
+                    "created_at": consultation["created_at"],
+                    "focus": consultation["focus"],
+                    "provider": consultation["provider"],
+                    "model": consultation["model"],
+                    "native_product_version": consultation["native_product_version"],
+                },
+            })
         evidence = retrieve_evidence(sources, query or goal, limit=8) if sources else {"evidence": [], "verified": True}
         plan = {
             "objective": goal,

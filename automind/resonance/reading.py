@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from .human_design import structure
+from .human_design_llm import center_name, label, native_chart
 from .jyotish import calculate_jyotish
 from .local_models import models
 from .model_gateway import provider, query
@@ -12,14 +12,15 @@ from .model_gateway import provider, query
 def structured_reading(chart: dict, focus: str) -> str:
     """Always return useful English context, with or without model weights."""
     if focus == "human-design":
-        data = structure(chart)
-        centers = ", ".join(data["defined_centers"]) or "no defined centers"
-        channels = ", ".join("–".join(str(gate) for gate in item["gates"]) for item in data["channels"]) or "none"
+        calculated = native_chart(chart)
+        data = calculated.summary
+        centers = ", ".join(center_name(c.code) for c in calculated.centers if c.defined) or "no defined centers"
+        channels = ", ".join(c.code for c in calculated.channels) or "none"
         return (
-            f"Your structural reading shows the {data['type']} configuration with {data['authority']} authority, "
-            f"profile {data['profile']}, and {data['definition'].lower()} definition. Defined centers: {centers}. "
-            f"Defined channels: {channels}. Personality and design activations are two calculation layers, not two people. "
-            "Gate, line, color, tone, and base describe different coordinate dimensions and should be read separately. "
+            f"Your native Human Design LLM structural reading shows the {label(data.type)} configuration with "
+            f"{label(data.authority)} authority, profile {label(data.profile)}, and {label(data.definition).lower()} definition. "
+            f"Defined centers: {centers}. Defined channels: {channels}. Personality and design activations are two calculation layers, not two people. "
+            "These Human Design facts come from the pinned pyhd engine. The separate Stellar Proximology table retains its own zodiac-longitude-to-gate mapping and thirteen fields. "
             "Use this as a map for self-observation and experiments; it is not a behavioral verdict or a prediction."
         )
     if focus == "jyotish":

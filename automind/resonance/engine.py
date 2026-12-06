@@ -1,6 +1,6 @@
 """Traceable, model-assisted research designs with sealed observation.
 
-Deterministic astronomy, wheel arithmetic, persistence and outcome evaluation are
+Deterministic astronomy, gate mapping, persistence and outcome evaluation are
 native. Qwen is used only for language/code generation. No hash/parity draft,
 silent schema repair, or automatic remote inference is permitted here.
 """
@@ -98,10 +98,11 @@ def generate(resident: dict[str, Any], raw_idea: str, automatic: bool = False) -
     if not models.wanted(task):
         return [], "No research design generated: the local Qwen ideas model is switched off."
     if not models.ready(task):
-        models.ensure(task)
+        # Generation reports readiness; it never initiates network access. Downloads
+        # belong to explicit model controls or the opt-in startup restoration pass.
         job = models.job(task)
-        condition = "download started" if job["state"] == "downloading" else job.get("error") or "model weights are not installed"
-        return [], f"No research design generated: the designated local Qwen model is unavailable ({condition}). Retry after installation; no substitute output was created."
+        condition = "download in progress" if job["state"] == "downloading" else job.get("error") or "model weights are not installed"
+        return [], f"No research design generated: the designated local Qwen model is unavailable ({condition}). Install it in Models or enable startup restoration; no substitute output was created."
     active = models.active_model(task)
     layer, planet = ("personality", "Sun") if automatic else ("design", "Moon")
     basis = _basis(resident, layer, planet, "local-qwen-automatic" if automatic else "local-qwen-resident-idea")

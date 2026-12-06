@@ -79,7 +79,13 @@ class CultivationIntegrationTests(unittest.TestCase):
         advanced = self.service.review_outcome(self.resident["id"])
         second = advanced["current_prediction"]
         self.assertNotEqual(second["id"], first["id"])
-        self.assertEqual((second["basis"]["layer"], second["basis"]["dose"]), (3, 3))
+        self.assertEqual(
+            (second["basis"]["layer"], second["basis"]["dose"]),
+            (first["basis"]["layer"], first["basis"]["dose"]),
+        )
+        self.assertEqual(second["target_option"], first["target_option"])
+        self.assertIn("no developmental advancement", advanced["cycles"][0]["decision"]["reason"])
+        self.assertIn("one three-response session", second["basis"]["scope"])
         self.assertIsNone(second["outcome"])
         self.assertEqual(len(self.predictions()), prediction_count + 1)
 
@@ -91,10 +97,16 @@ class CultivationIntegrationTests(unittest.TestCase):
         reduced = self.service.review_outcome(self.resident["id"])
         third = reduced["current_prediction"]
         self.assertNotEqual(third["id"], second["id"])
-        self.assertEqual((third["basis"]["layer"], third["basis"]["dose"]), (3, 2))
+        self.assertEqual(
+            (third["basis"]["layer"], third["basis"]["dose"]),
+            (second["basis"]["layer"], second["basis"]["dose"]),
+        )
+        self.assertNotEqual(third["target_option"], second["target_option"])
+        self.assertIn(third["target_option"], third["experience"]["config"]["options"])
         self.assertIsNone(third["outcome"])
         self.assertEqual(len(self.predictions()), prediction_count + 2)
-        self.assertIn("reduces practice dose", reduced["cycles"][0]["decision"]["reason"])
+        self.assertIn("next expectation is revised", reduced["cycles"][0]["decision"]["reason"])
+        self.assertIn("not reduced", reduced["cycles"][0]["decision"]["reason"])
 
         original_hash = first["immutable_hash"]
         stored_first = next(item for item in self.predictions() if item["id"] == first["id"])

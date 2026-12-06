@@ -2,6 +2,7 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import swisseph as swe
 
@@ -18,7 +19,29 @@ class ResonanceTests(unittest.TestCase):
         self.store = Store(self.path)
         self.chart = calculate_chart("1990-01-01", "12:00", "New York, US")
         self.resident = self.store.create_resident("Test", "1990-01-01", "12:00", "New York, US", self.chart)
-        self.design = self.store.add_design(self.resident["id"], None, initial_designs(self.resident)[0])
+        # Research fixtures are explicit hypotheses, never chart-coordinate parity.
+        self.design = self.store.add_design(self.resident["id"], None, {
+            "prediction": {
+                "statement": "In this five-response session only, Test will select 'written options' at least three times.",
+                "target_option": "written options",
+                "operator": ">=",
+                "expected_value": 0.6,
+                "basis": {
+                    "source": "explicit-test-research-design",
+                    "scope": "one five-response session; no general behavior claim",
+                },
+            },
+            "experience": {
+                "title": "Neutral research fixture",
+                "kind": "choice-field",
+                "config": {
+                    "rounds": 5,
+                    "instructions": "Choose freely; there is no preferred answer.",
+                    "options": ["written options", "spoken options"],
+                    "prompts": [f"Independent situation {index}" for index in range(1, 6)],
+                },
+            },
+        })
 
     def tearDown(self):
         if os.path.exists(self.path):
@@ -38,6 +61,14 @@ class ResonanceTests(unittest.TestCase):
                 self.assertIn(coordinate["base"], range(1, 6))
         difference = (self.chart["personality"]["Sun"]["longitude"] - self.chart["design"]["Sun"]["longitude"]) % 360
         self.assertAlmostEqual(difference, 88.0, places=6)
+
+    def test_chart_creation_generates_no_behavioral_prediction_or_implicit_download(self):
+        with patch("automind.resonance.engine.models.wanted", return_value=True), \
+             patch("automind.resonance.engine.models.ready", return_value=False), \
+             patch("automind.resonance.engine.models.job", return_value={"state": "idle", "error": None}), \
+             patch("automind.resonance.engine.models.ensure") as ensure:
+            self.assertEqual(initial_designs(self.resident), [])
+        ensure.assert_not_called()
 
     def test_prediction_is_immutable(self):
         prediction_id = self.design["prediction"]["id"]

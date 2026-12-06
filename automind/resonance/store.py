@@ -164,6 +164,31 @@ class Store:
                     skill TEXT NOT NULL, answers_json TEXT NOT NULL,
                     created_at TEXT NOT NULL, updated_at TEXT NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS resident_settings (
+                    resident_id TEXT PRIMARY KEY REFERENCES residents(id),
+                    assessment_enabled INTEGER NOT NULL DEFAULT 0,
+                    assessment_time TEXT NOT NULL DEFAULT '18:00',
+                    assessment_app_id TEXT NOT NULL DEFAULT 'stellar-lab',
+                    updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS resident_extensions (
+                    id TEXT PRIMARY KEY, resident_id TEXT NOT NULL REFERENCES residents(id),
+                    name TEXT NOT NULL, kind TEXT NOT NULL, description TEXT NOT NULL DEFAULT '',
+                    launch_url TEXT NOT NULL DEFAULT '', assessment_prompt TEXT NOT NULL,
+                    enabled INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS assessment_records (
+                    id TEXT PRIMARY KEY, resident_id TEXT NOT NULL REFERENCES residents(id),
+                    extension_id TEXT NOT NULL, scheduled_date TEXT NOT NULL,
+                    response TEXT NOT NULL, created_at TEXT NOT NULL,
+                    UNIQUE(resident_id, extension_id, scheduled_date)
+                );
+                CREATE TABLE IF NOT EXISTS hd_consultations (
+                    id TEXT PRIMARY KEY, resident_id TEXT NOT NULL REFERENCES residents(id),
+                    question TEXT NOT NULL, answer TEXT NOT NULL, focus TEXT NOT NULL,
+                    provider TEXT NOT NULL, model TEXT NOT NULL,
+                    native_product_version TEXT NOT NULL, created_at TEXT NOT NULL
+                );
                 """
             )
 
@@ -205,6 +230,26 @@ class Store:
     def list_ideas(self, resident_id: str) -> list[dict]:
         with self.connect() as db:
             rows = db.execute("SELECT * FROM ideas WHERE resident_id=? ORDER BY created_at", (resident_id,)).fetchall()
+        return [dict(row) for row in rows]
+
+    def create_hd_consultation(self, resident_id: str, question: str, result: dict) -> dict:
+        record = {
+            "id": uuid.uuid4().hex, "resident_id": resident_id, "question": question.strip(),
+            "answer": result["text"], "focus": result["native_focus"], "provider": result["provider"],
+            "model": result["model"], "native_product_version": result["native_product_version"],
+            "created_at": now(),
+        }
+        with self.connect() as db:
+            db.execute("INSERT INTO hd_consultations VALUES (?,?,?,?,?,?,?,?,?)", tuple(record.values()))
+        return record
+
+    def list_hd_consultations(self, resident_id: str, limit: int = 20) -> list[dict]:
+        self.get_resident(resident_id)
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT * FROM hd_consultations WHERE resident_id=? ORDER BY created_at DESC LIMIT ?",
+                (resident_id, limit),
+            ).fetchall()
         return [dict(row) for row in rows]
 
     def create_prediction(self, resident_id: str, idea_id: str | None, specification: dict) -> dict:
@@ -627,6 +672,152 @@ class Store:
                 right_gates |= {p["gate"] for p in right["chart"]["design"].values()}
                 shared = sorted(left_gates & right_gates)
                 union = left_gates | right_gates
-                edges.append({"source": left["id"], "target": right["id"], "shared_gates": shared,
-                              "overlap": round(len(shared) / len(union), 6) if union else 0})
+                from .human_design import relationship
+                composite = relationship(left["chart"], right["chart"])
+                left_profile = self.personal_profile(left["id"])
+                right_profile = self.personal_profile(right["id"])
+                left_endeavors = self.list_endeavors(left["id"])
+                right_endeavors = self.list_endeavors(right["id"])
+                left_skills = set(__import__("re").findall(r"[\w-]+", left_profile.get("skills", "").casefold()))
+                right_skills = set(__import__("re").findall(r"[\w-]+", right_profile.get("skills", "").casefold()))
+                def opportunities(skills, endeavors):
+                    found = []
+                    for endeavor in endeavors:
+                        text = " ".join(str(endeavor.get(key, "")) for key in ("title", "purpose", "next_action")).casefold()
+                        terms = sorted(term for term in skills if len(term) > 2 and term in text)
+                        if terms:
+                            found.append({"endeavor_id": endeavor["id"], "endeavor_title": endeavor["title"], "matching_skill_terms": terms})
+                    return found
+                edges.append({
+                    "source": left["id"], "target": right["id"], "shared_gates": shared,
+                    "overlap": round(len(shared) / len(union), 6) if union else 0,
+                    "electromagnetic_channels": composite["electromagnetic_channels"],
+                    "new_composite_channels": composite["new_composite_channels"],
+                    "combined_defined_centers": composite["combined_defined_centers"],
+                    "collaboration_opportunities": {
+                        left["name"]: opportunities(left_skills, right_endeavors),
+                        right["name"]: opportunities(right_skills, left_endeavors),
+                    },
+                    "interpretation_boundary": composite["interpretation_boundary"] + " Skill/endeavor links are lexical prompts for resident review, not compatibility or suitability judgments.",
+                })
         return {"nodes": nodes, "edges": edges}
+
+    @staticmethod
+    def _builtin_extension() -> dict:
+        return {
+            "id": "stellar-lab", "name": "Stellar Proximology Lab", "kind": "lab",
+            "description": "Native experiments, observations, findings, evidence states, and ecosystem registry.",
+            "launch_url": "", "assessment_prompt": "What did you observe in Stellar Lab today, and what evidence supports it?",
+            "enabled": True, "builtin": True,
+        }
+
+    def list_extensions(self, resident_id: str) -> list[dict]:
+        self.get_resident(resident_id)
+        with self.connect() as db:
+            rows = db.execute("SELECT * FROM resident_extensions WHERE resident_id=? ORDER BY created_at", (resident_id,)).fetchall()
+        custom = []
+        for row in rows:
+            item = dict(row); item["enabled"] = bool(item["enabled"]); item["builtin"] = False; custom.append(item)
+        return [self._builtin_extension(), *custom]
+
+    def get_extension(self, resident_id: str, extension_id: str) -> dict:
+        extension = next((item for item in self.list_extensions(resident_id) if item["id"] == extension_id), None)
+        if not extension:
+            raise KeyError("App, game, or functionality extension not found")
+        return extension
+
+    def create_extension(self, resident_id: str, value: dict) -> dict:
+        self.get_resident(resident_id)
+        name = value["name"].strip(); kind = value["kind"].strip().lower()
+        if kind not in {"app", "game", "functionality", "activity"}:
+            raise ValueError("Extension kind must be app, game, functionality, or activity")
+        launch_url = value.get("launch_url", "").strip()
+        if launch_url:
+            from urllib.parse import urlparse
+            parsed = urlparse(launch_url)
+            if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                raise ValueError("Launch URL must be a complete http:// or https:// address")
+        prompt = value.get("assessment_prompt", "").strip() or f"What did you notice while using {name}?"
+        item = {
+            "id": uuid.uuid4().hex, "resident_id": resident_id, "name": name, "kind": kind,
+            "description": value.get("description", "").strip(), "launch_url": launch_url,
+            "assessment_prompt": prompt, "enabled": 1, "created_at": now(), "updated_at": now(),
+        }
+        with self.connect() as db:
+            db.execute("INSERT INTO resident_extensions VALUES(?,?,?,?,?,?,?,?,?,?)", tuple(item.values()))
+        return self.get_extension(resident_id, item["id"])
+
+    def set_extension_enabled(self, resident_id: str, extension_id: str, enabled: bool) -> dict:
+        self.get_extension(resident_id, extension_id)
+        if extension_id == "stellar-lab":
+            raise ValueError("The built-in Stellar Lab remains available; its timed assessment can be switched off in Settings")
+        with self.connect() as db:
+            db.execute("UPDATE resident_extensions SET enabled=?,updated_at=? WHERE id=? AND resident_id=?",
+                       (1 if enabled else 0, now(), extension_id, resident_id))
+        return self.get_extension(resident_id, extension_id)
+
+    def settings(self, resident_id: str) -> dict:
+        self.get_resident(resident_id)
+        with self.connect() as db:
+            row = db.execute("SELECT * FROM resident_settings WHERE resident_id=?", (resident_id,)).fetchone()
+        if not row:
+            return {"resident_id": resident_id, "assessment_enabled": False, "assessment_time": "18:00",
+                    "assessment_app_id": "stellar-lab", "updated_at": None,
+                    "scheduling_boundary": "Checked from the browser's local date/time while the app is open; no push notification or closed-app alarm is claimed."}
+        item = dict(row); item["assessment_enabled"] = bool(item["assessment_enabled"])
+        item["scheduling_boundary"] = "Checked from the browser's local date/time while the app is open; no push notification or closed-app alarm is claimed."
+        return item
+
+    def save_settings(self, resident_id: str, value: dict) -> dict:
+        self.get_resident(resident_id)
+        assessment_time = value["assessment_time"]
+        try:
+            datetime.strptime(assessment_time, "%H:%M")
+        except ValueError as error:
+            raise ValueError("Assessment time must use 24-hour HH:MM format") from error
+        self.get_extension(resident_id, value["assessment_app_id"])
+        timestamp = now()
+        with self.connect() as db:
+            db.execute("""INSERT INTO resident_settings(resident_id,assessment_enabled,assessment_time,assessment_app_id,updated_at)
+                          VALUES(?,?,?,?,?) ON CONFLICT(resident_id) DO UPDATE SET assessment_enabled=excluded.assessment_enabled,
+                          assessment_time=excluded.assessment_time,assessment_app_id=excluded.assessment_app_id,updated_at=excluded.updated_at""",
+                       (resident_id, 1 if value["assessment_enabled"] else 0, assessment_time, value["assessment_app_id"], timestamp))
+        return self.settings(resident_id)
+
+    def due_assessment(self, resident_id: str, local_date: str, local_time: str) -> dict:
+        settings = self.settings(resident_id)
+        try:
+            datetime.strptime(local_date, "%Y-%m-%d"); datetime.strptime(local_time, "%H:%M")
+        except ValueError as error:
+            raise ValueError("Local date/time must use YYYY-MM-DD and HH:MM") from error
+        extension = self.get_extension(resident_id, settings["assessment_app_id"])
+        due = bool(settings["assessment_enabled"] and extension["enabled"] and local_time >= settings["assessment_time"])
+        if due:
+            with self.connect() as db:
+                recorded = db.execute("SELECT 1 FROM assessment_records WHERE resident_id=? AND extension_id=? AND scheduled_date=?",
+                                      (resident_id, extension["id"], local_date)).fetchone()
+            due = not recorded
+        return {"due": due, "settings": settings, "extension": extension, "scheduled_date": local_date,
+                "prompt": extension["assessment_prompt"] if due else "",
+                "reason": "Ready for your independent response." if due else "No assessment is due, the selected extension is off, or today's response is already recorded."}
+
+    def record_assessment(self, resident_id: str, extension_id: str, scheduled_date: str, response: str) -> dict:
+        self.get_extension(resident_id, extension_id)
+        try:
+            datetime.strptime(scheduled_date, "%Y-%m-%d")
+        except ValueError as error:
+            raise ValueError("Scheduled date must use YYYY-MM-DD") from error
+        item = {"id": uuid.uuid4().hex, "resident_id": resident_id, "extension_id": extension_id,
+                "scheduled_date": scheduled_date, "response": response.strip(), "created_at": now()}
+        try:
+            with self.connect() as db:
+                db.execute("INSERT INTO assessment_records VALUES(?,?,?,?,?,?)", tuple(item.values()))
+        except sqlite3.IntegrityError as error:
+            raise ValueError("This app assessment is already recorded for that date") from error
+        return item
+
+    def list_assessments(self, resident_id: str) -> list[dict]:
+        self.get_resident(resident_id)
+        with self.connect() as db:
+            rows = db.execute("SELECT * FROM assessment_records WHERE resident_id=? ORDER BY created_at DESC", (resident_id,)).fetchall()
+        return [dict(row) for row in rows]

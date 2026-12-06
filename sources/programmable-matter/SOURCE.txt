@@ -1,0 +1,3 @@
+Pristine copy of https://github.com/phanakata/programmable-matter (Paul Z. Hanakata),
+as supplied by the resident in programmable-matter-main (1).zip on 2026-12-06. Unmodified.
+Papers: Hanakata, Plummer, Nelson, PRL 128, 075902 (2022); Plummer, Hanakata, Nelson, PRMaterials 6, 115203 (2022).

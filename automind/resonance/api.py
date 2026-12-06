@@ -1,9 +1,10 @@
-"""FastAPI entry point for AutoMind + Resonance Network r1.5."""
+"""FastAPI entry point for AutoMind + Resonance Network r1.6."""
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
+import re
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -12,17 +13,28 @@ from pydantic import BaseModel, Field
 
 from .chart import calculate_chart
 from .cultivation import CultivationService
-from .engine import generate_from_idea, initial_designs, live_model_configured
+from .engine import generate, generate_from_idea, live_model_configured
 from .local_models import models
 from .model_gateway import provider
 from .integrations import calculate_bazi, cabinet_context, retrieve_verified_evidence, sage_context, sage_catalog
 from .human_design import bodygraph, relationship, structure, transit
+from .human_design_llm import (
+    calculation_boundary,
+    consult as native_consult,
+    english_report as native_english_report,
+    native_structure,
+    native_relationship,
+    native_timing,
+    native_uncertainty,
+    native_workspace,
+)
 from .jyotish import calculate_jyotish
 from .knowledge import KnowledgeService
 from .decision_bridge import DecisionService
 from .reading import english_reading, structured_reading
 from .source_access import access
 from .store import Store
+from .stellar_lab import StellarLabService
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE_COMMIT = "1a1ba234ee2bd1e831c6757cd2ec01c2e4ccf52e"
@@ -30,6 +42,7 @@ store = Store(os.environ.get("RESONANCE_DB", "/tmp/automind-resonance.db"))
 cultivation = CultivationService(store)
 knowledge = KnowledgeService(store)
 decisions = DecisionService(store)
+stellar = StellarLabService()
 
 MYLIFE_GUIDES = {
     "career_style": "Career reflection: clarify the work conditions, contribution, boundaries, and next experiment you want.",
@@ -45,6 +58,14 @@ MYLIFE_GUIDES = {
     "side_project_strategy": "Side-project strategy: define purpose, scope, time budget, milestones, collaborators, and a sustainable next step.",
     "zodiac": "Original zodiac reference material preserved for source completeness; it is not used as a deterministic behavioral assessment.",
 }
+NON_ENGLISH = re.compile(r"[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]")
+
+
+def active_source_text(text: str) -> str:
+    """Keep non-English originals in their snapshot, not in the active English UI."""
+    return "" if NON_ENGLISH.search(text) else text
+
+
 COACH_GUIDES = {
     "career": "English context: use this workflow to clarify career direction, evidence, options, and a resident-chosen experiment. It does not assign a career or rank the resident.",
     "crisis": "English context: use this workflow to slow down, identify immediate needs and support, and choose a safe next step. It is not emergency or clinical care.",
@@ -55,12 +76,13 @@ COACH_GUIDES = {
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    models.download_active_on_startup()
     cultivation.start()
     yield
     cultivation.stop()
 
 
-app = FastAPI(title="AutoMind Resonance Network", version="1.5", lifespan=lifespan)
+app = FastAPI(title="AutoMind Resonance Network", version="1.6", lifespan=lifespan)
 
 
 class ResidentInput(BaseModel):
@@ -87,6 +109,11 @@ class EventInput(BaseModel):
     event_type: str = Field(min_length=1, max_length=100)
     payload: dict
     client_time: str | None = None
+
+
+class MatterInput(BaseModel):
+    issue: str = Field(min_length=3, max_length=12000)
+    steps: int = Field(default=10, ge=1, le=30)
 
 
 class SearchInput(BaseModel):
@@ -209,6 +236,72 @@ class ReadingInput(BaseModel):
     focus: str
 
 
+class SettingsInput(BaseModel):
+    assessment_enabled: bool
+    assessment_time: str
+    assessment_app_id: str = Field(min_length=1, max_length=100)
+
+
+class ExtensionInput(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    kind: str = Field(default="app", max_length=30)
+    description: str = Field(default="", max_length=2000)
+    launch_url: str = Field(default="", max_length=2000)
+    assessment_prompt: str = Field(default="", max_length=2000)
+
+
+class ExtensionToggleInput(BaseModel):
+    enabled: bool
+
+
+class AssessmentDueInput(BaseModel):
+    local_date: str
+    local_time: str
+
+
+class AssessmentInput(BaseModel):
+    extension_id: str = Field(min_length=1, max_length=100)
+    scheduled_date: str
+    response: str = Field(min_length=1, max_length=8000)
+
+
+class NativeReportInput(BaseModel):
+    map_type: str = "overview"
+    depth: str = "deep"
+
+
+class ConsultationInput(BaseModel):
+    question: str = Field(min_length=3, max_length=4000)
+    focus: str = "overview"
+    history: list[dict[str, str]] = Field(default_factory=list, max_length=12)
+
+
+class UncertaintyInput(BaseModel):
+    minutes_before: int = Field(default=30, ge=0, le=720)
+    minutes_after: int = Field(default=30, ge=0, le=720)
+    interval_minutes: int = Field(default=30, ge=5, le=120)
+
+
+class StellarExperimentInput(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    question: str = Field(default="", max_length=8000)
+    hypothesis: str = Field(default="", max_length=8000)
+    program: str = Field(default="Stellar Proximology", max_length=200)
+
+
+class StellarObservationInput(BaseModel):
+    resident_id: str
+    observation: str = Field(min_length=1, max_length=12000)
+
+
+class StellarFindingInput(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    summary: str = Field(min_length=1, max_length=12000)
+    evidence_state: str
+    experiment_id: int | None = None
+    reviewed_public: bool = False
+
+
 def public_prediction(prediction: dict) -> dict:
     """Do not reveal an unobserved prediction before independent responses."""
     if prediction.get("outcome"):
@@ -242,12 +335,14 @@ def call(action):
 @app.get("/api/status")
 def status():
     return {
-        "product": "AutoMind Resonance Network", "version": "r1.5",
+        "product": "AutoMind Resonance Network", "version": "r1.6",
         "upstream": "https://github.com/zjunlp/AutoMind.git", "source_commit": SOURCE_COMMIT,
         "automind_model_configured": live_model_configured("ideas"),
         "ideas_model_ready": live_model_configured("ideas"), "coder_model_ready": live_model_configured("coder"),
         "ideas_provider": provider("ideas"), "coder_provider": provider("coder"),
         "original_mle_path": "preserved", "residents": len(store.list_residents()),
+        "human_design_llm": "0.7.1@0d4590683b81542aedc15e4e7738f75ccbd3cbee",
+        "model_auto_download": os.environ.get("RESONANCE_MODEL_AUTO_DOWNLOAD", "1") == "1",
     }
 
 
@@ -267,6 +362,23 @@ def configure_model(input: ModelInput):
             models.switch(input.id, input.on)
         return {"models": models.status()}
     return call(action)
+
+
+@app.post("/api/models/{model_id}/exercise")
+def exercise_model(model_id: str):
+    return call(lambda: models.exercise(model_id))
+
+
+@app.get("/api/development-resources")
+def development_resources():
+    from .development_resources import inventory
+    return inventory()
+
+
+@app.get("/api/assistance/{resident_id}")
+def assistance(resident_id: str):
+    from .assistance import AssistanceService
+    return call(lambda: AssistanceService(store).build(resident_id))
 
 
 @app.get("/api/sources")
@@ -296,8 +408,12 @@ def create_resident(input: ResidentInput):
         if input.bazi_gender != "unspecified":
             chart["bazi"] = calculate_bazi(input.birth_date, input.birth_time, input.bazi_gender, input.bazi_sect)
         resident = store.create_resident(input.name, input.birth_date, input.birth_time, input.place, chart)
-        designs = [store.add_design(resident["id"], None, design) for design in initial_designs(resident)]
-        return {"resident": resident, "initial_designs": [{**item, "prediction": public_prediction(item["prediction"])} for item in designs]}
+        generated, notice = generate(resident, "", automatic=True)
+        designs = [store.add_design(resident["id"], None, design) for design in generated]
+        return {"resident": resident, "initial_designs": [{**item, "prediction": public_prediction(item["prediction"])} for item in designs],
+                "research_generation": {"created": len(designs), "local_model_ready": models.ready("ideas"),
+                    "active_model": models.active_model("ideas"), "download": models.job("ideas"),
+                    "condition": notice}}
     return call(action)
 
 
@@ -404,8 +520,15 @@ def create_pod_message(pod_id: str, input: PodMessageInput):
 def human_design_chart(resident_id: str):
     def action():
         chart = store.get_resident(resident_id)["chart"]
-        return {"structure": structure(chart), "bodygraph": bodygraph(chart), "chart": chart,
-                "english_context": structured_reading(chart, "human-design")}
+        return {
+            "structure": native_structure(chart),
+            "stellar_structure": structure(chart),
+            "bodygraph": bodygraph(chart),
+            "chart": chart,
+            "english_context": structured_reading(chart, "human-design"),
+            "calculation_boundary": calculation_boundary(),
+            "native": native_workspace(chart),
+        }
     return call(action)
 
 
@@ -414,14 +537,54 @@ def human_design_relationship(resident_id: str, input: RelationshipInput):
     def action():
         left = store.get_resident(resident_id); right = store.get_resident(input.other_resident_id)
         result = relationship(left["chart"], right["chart"])
-        result.update({"left_resident": {"id": left["id"], "name": left["name"]}, "right_resident": {"id": right["id"], "name": right["name"]}})
+        result.update({"left_resident": {"id": left["id"], "name": left["name"]}, "right_resident": {"id": right["id"], "name": right["name"]},
+                       "native": native_relationship(left["chart"], right["chart"], left["name"], right["name"])})
         return result
     return call(action)
 
 
 @app.post("/api/human-design/{resident_id}/transit")
 def human_design_transit(resident_id: str, input: TransitInput):
-    return call(lambda: transit(store.get_resident(resident_id)["chart"], input.local_datetime))
+    def action():
+        chart = store.get_resident(resident_id)["chart"]
+        return {**transit(chart, input.local_datetime), "native": native_timing(chart, input.local_datetime)}
+    return call(action)
+
+
+@app.post("/api/human-design/{resident_id}/native-report")
+def human_design_native_report(resident_id: str, input: NativeReportInput):
+    return call(lambda: native_english_report(store.get_resident(resident_id)["chart"], input.map_type, input.depth))
+
+
+@app.post("/api/human-design/{resident_id}/uncertainty")
+def human_design_uncertainty(resident_id: str, input: UncertaintyInput):
+    return call(lambda: native_uncertainty(store.get_resident(resident_id)["chart"], input.minutes_before, input.minutes_after, input.interval_minutes))
+
+
+@app.post("/api/human-design/{resident_id}/consult")
+def human_design_consult(resident_id: str, input: ConsultationInput):
+    def action():
+        if not models.ready("ideas"):
+            return {
+                "status": "local-model-unavailable",
+                "provider": "local-qwen",
+                "message": (
+                    "Human Design consultation needs the enabled local Qwen ideas checkpoint. "
+                    "Download or enable it in Models; no DeepSeek, hosted inference, or scripted "
+                    "consultation answer was used. No consultation record was saved."
+                ),
+                "record": None,
+            }
+        chart = store.get_resident(resident_id)["chart"]
+        result = native_consult(chart, input.question, input.focus, input.history, models)
+        record = store.create_hd_consultation(resident_id, input.question, result)
+        return {**result, "record": record}
+    return call(action)
+
+
+@app.get("/api/human-design/{resident_id}/consultations")
+def human_design_consultations(resident_id: str):
+    return call(lambda: {"consultations": store.list_hd_consultations(resident_id)})
 
 
 @app.get("/api/jyotish/{resident_id}")
@@ -440,10 +603,19 @@ def resident_reading(resident_id: str, input: ReadingInput):
 @app.get("/api/mylife/templates")
 def mylife_templates():
     root = ROOT / "sources" / "mylife-vault" / "templates"
-    return {"templates": [{"name": path.stem, "text": path.read_text(encoding="utf-8"),
-                               "english_guide": MYLIFE_GUIDES.get(path.stem, "Optional source resource; use only the parts that serve your own direction.")}
-                              for path in sorted(root.glob("*.md"))],
-            "usage": "English guides are provided for every template. Complete original source text remains unchanged; none governs the ecosystem."}
+    templates = []
+    for path in sorted(root.glob("*.md")):
+        original = path.read_text(encoding="utf-8")
+        templates.append({
+            "name": path.stem,
+            "text": active_source_text(original),
+            "english_guide": MYLIFE_GUIDES.get(path.stem, "Optional source resource; use only the parts that serve your own direction."),
+            "original_source_preserved": True,
+            "original_source_in_english": not bool(NON_ENGLISH.search(original)),
+            "reader_boundary": "Active English usage adaptation, not a literal translation of the pristine source.",
+        })
+    return {"templates": templates,
+            "usage": "Every template has an active English reader. Non-English originals remain unchanged under sources/ and are not inserted into the active UI; none governs the ecosystem."}
 
 
 @app.get("/api/mylife/{resident_id}")
@@ -511,9 +683,18 @@ def review_decision(decision_id: str, input: DecisionReviewInput):
 
 @app.get("/api/coach")
 def coach_catalog():
-    return {"workflows": [{**workflow, "english_guide": COACH_GUIDES.get(workflow["skill"], "Optional specialized workflow; follow only what serves your context.")}
-                              for workflow in sage_catalog()],
-            "optional": True, "governing": False}
+    workflows = []
+    for workflow in sage_catalog():
+        original = workflow["text"]
+        workflows.append({
+            **workflow,
+            "text": active_source_text(original),
+            "english_guide": COACH_GUIDES.get(workflow["skill"], "Optional specialized workflow; follow only what serves your context."),
+            "original_source_preserved": True,
+            "original_source_in_english": not bool(NON_ENGLISH.search(original)),
+            "reader_boundary": "Active English context adaptation, not a literal translation of the pristine source.",
+        })
+    return {"workflows": workflows, "optional": True, "governing": False}
 
 
 @app.get("/api/coach/{resident_id}/sessions")
@@ -548,19 +729,117 @@ def complete_session(session_id: str):
     return call(action)
 
 
+@app.get("/api/settings/{resident_id}")
+def resident_settings(resident_id: str):
+    return call(lambda: store.settings(resident_id))
+
+
+@app.put("/api/settings/{resident_id}")
+def save_resident_settings(resident_id: str, input: SettingsInput):
+    return call(lambda: store.save_settings(resident_id, input.model_dump()))
+
+
+@app.get("/api/extensions/{resident_id}")
+def list_extensions(resident_id: str):
+    return call(lambda: {"extensions": store.list_extensions(resident_id)})
+
+
+@app.post("/api/extensions/{resident_id}", status_code=201)
+def create_extension(resident_id: str, input: ExtensionInput):
+    return call(lambda: store.create_extension(resident_id, input.model_dump()))
+
+
+@app.patch("/api/extensions/{resident_id}/{extension_id}")
+def toggle_extension(resident_id: str, extension_id: str, input: ExtensionToggleInput):
+    return call(lambda: store.set_extension_enabled(resident_id, extension_id, input.enabled))
+
+
+@app.post("/api/assessments/{resident_id}/due")
+def due_assessment(resident_id: str, input: AssessmentDueInput):
+    return call(lambda: store.due_assessment(resident_id, input.local_date, input.local_time))
+
+
+@app.get("/api/assessments/{resident_id}")
+def list_assessments(resident_id: str):
+    return call(lambda: {"assessments": store.list_assessments(resident_id)})
+
+
+@app.post("/api/assessments/{resident_id}", status_code=201)
+def record_assessment(resident_id: str, input: AssessmentInput):
+    return call(lambda: store.record_assessment(resident_id, input.extension_id, input.scheduled_date, input.response))
+
+
+@app.get("/api/stellar/status")
+def stellar_status():
+    return call(stellar.status)
+
+
+@app.post("/api/stellar/experiments", status_code=201)
+def create_stellar_experiment(input: StellarExperimentInput):
+    return call(lambda: stellar.create_experiment(input.model_dump()))
+
+
+@app.post("/api/stellar/experiments/{experiment_id}/observations", status_code=201)
+def create_stellar_observation(experiment_id: int, input: StellarObservationInput):
+    def action():
+        store.get_resident(input.resident_id)
+        return stellar.add_observation(experiment_id, input.observation, f"resident:{input.resident_id}")
+    return call(action)
+
+
+@app.post("/api/stellar/findings", status_code=201)
+def create_stellar_finding(input: StellarFindingInput):
+    return call(lambda: stellar.add_finding(input.model_dump()))
+
+
+@app.post("/api/matter/search")
+def matter_search(input: MatterInput):
+    def action():
+        from .matter_search import MatterSearch
+        root = Path(os.environ.get("RESONANCE_SEARCH_ROOT", str(ROOT / "data" / "searches")))
+        return MatterSearch(input.issue, root / f"matter-{os.urandom(3).hex()}").run(input.steps)
+    return call(action)
+
+
 @app.post("/api/automind/search")
 def automind_search(input: SearchInput):
-    if not live_model_configured("coder"):
-        models.ensure("coder")
-        raise HTTPException(409, "Install and enable the local Qwen coder model to run AutoMind adaptive search. No model run is claimed without it; OpenAI remains an explicit optional override.")
     def action():
         from .search import ResonanceSearch
         resident = store.get_resident(input.resident_id)
-        model = models.active_model("coder")["repo"] if models.ready("coder") else os.environ.get("AUTOMIND_RESONANCE_MODEL", "gpt-4.1-mini")
+        from .assistance import AssistanceService
+        resident["mylife_assistance"] = AssistanceService(store).build(input.resident_id)
+        qwen_ready = live_model_configured("coder")
+        model = models.active_model("coder")["repo"] if qwen_ready else None
+        idea = store.create_idea(
+            input.resident_id, input.idea,
+            "automind-local-qwen-adaptive-search" if qwen_ready else "automind-native-adaptive-search",
+        )
         search_root = Path(os.environ.get("RESONANCE_SEARCH_ROOT", str(ROOT / "data" / "searches")))
-        search = ResonanceSearch(input.idea, resident, search_root / f"{input.resident_id[:8]}-{os.urandom(3).hex()}", model)
+        search = ResonanceSearch(
+            input.idea, resident,
+            search_root / f"{input.resident_id[:8]}-{os.urandom(3).hex()}",
+            model, native=not qwen_ready,
+        )
         result = search.run(input.steps)
-        result["provider"] = provider("coder")
+        result["provider"] = provider("coder") if qwen_ready else "AutoMind native deterministic computation"
+        result["qwen_contribution"] = "local code and language generation" if qwen_ready else "none; native search executed without model weights"
+        result["remote_inference"] = "none"
+        artifact = result.pop("artifact", None)
+        if artifact and (result.get("best_evaluation") or {}).get("valid"):
+            address = resident["chart"]["personality"]["Sun"]["stellar_address"]
+            basis = artifact["prediction"].setdefault("basis", {})
+            basis.setdefault("source", "automind-local-qwen-adaptive-search" if qwen_ready else "automind-native-adaptive-search")
+            basis.setdefault("stellar_address", address)
+            basis.setdefault("dimension", address["dimension"])
+            basis.setdefault("scope", "one prerecorded session only; no general behavior claim")
+            basis.setdefault("epistemic_status", "model-generated computational hypothesis; not an observation or empirical finding")
+            basis.setdefault("idea", input.idea)
+            saved = store.add_design(input.resident_id, idea["id"], artifact)
+            result["prediction"] = public_prediction(saved["prediction"])
+            result["experience"] = saved["experience"]
+        else:
+            result["prediction"] = None
+            result["experience"] = None
         return result
     return call(action)
 

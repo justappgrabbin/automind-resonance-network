@@ -31,6 +31,10 @@ class LocalQwenModels:
         self.settings_path = self.root / "models_settings.json"
         saved = self._read_settings()
         self.active = {"ideas": "ideas-qwen-0.5b", "coder": "coder-qwen-0.5b"}
+        if "active" in saved:
+            # An explicitly saved empty mapping means every model is switched off.
+            # Merging it into the defaults silently re-enabled downloads on restart.
+            self.active = {}
         self.active.update({task: mid for task, mid in saved.get("active", {}).items() if mid in self.catalog})
         for task in list(self.active):
             if self.catalog[self.active[task]]["task"] != task:
@@ -112,6 +116,18 @@ class LocalQwenModels:
                 self.loaded.pop(mid, None)
             self.save()
         return self.status()[mid]
+
+    def download_active_on_startup(self) -> list[str]:
+        """Start downloads for enabled, incomplete checkpoints without hiding errors."""
+        if os.environ.get("RESONANCE_MODEL_AUTO_DOWNLOAD", "1") != "1":
+            return []
+        started = []
+        for task in ("ideas", "coder"):
+            mid = self.active.get(task)
+            if mid and self.wanted(task) and not self.ready(task):
+                self.ensure(mid)
+                started.append(mid)
+        return started
 
     def ensure(self, key: str, wait: bool = False) -> None:
         mid = self._id(key)

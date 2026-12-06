@@ -1,8 +1,10 @@
+import json
+import re
 import unittest
 from unittest.mock import patch
 
 from automind.resonance import reading
-from automind.resonance.api import COACH_GUIDES, MYLIFE_GUIDES
+from automind.resonance.api import COACH_GUIDES, MYLIFE_GUIDES, coach_catalog, mylife_templates
 from automind.resonance.chart import calculate_chart
 from automind.resonance.local_models import models
 from automind.resonance.reading import english_reading, structured_reading
@@ -65,6 +67,19 @@ class R15ReadingTests(unittest.TestCase):
         for guide in [*MYLIFE_GUIDES.values(), *COACH_GUIDES.values()]:
             self.assertGreater(len(guide), 60)
             self.assertTrue(guide.isascii())
+
+    def test_active_template_and_coach_surfaces_are_english_only(self):
+        non_english = re.compile(r"[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7af]")
+        surfaces = [mylife_templates(), coach_catalog()]
+        for surface in surfaces:
+            self.assertIsNone(non_english.search(json.dumps(surface, ensure_ascii=False)))
+        self.assertEqual(len(surfaces[0]["templates"]), 12)
+        self.assertEqual(len(surfaces[1]["workflows"]), 4)
+        for item in [*surfaces[0]["templates"], *surfaces[1]["workflows"]]:
+            self.assertTrue(item["original_source_preserved"])
+            self.assertTrue(item["english_guide"])
+            if not item["original_source_in_english"]:
+                self.assertEqual(item["text"], "")
 
 
 if __name__ == "__main__":

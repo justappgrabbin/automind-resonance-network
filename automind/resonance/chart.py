@@ -103,6 +103,8 @@ def _house(longitude: float, cusps: tuple[float, ...]) -> int:
 
 def coordinate(planet: str, longitude: float, cusps: tuple[float, ...]) -> dict[str, Any]:
     longitude %= 360
+    # One zodiac longitude is mapped to a gate. This is not a second,
+    # independent 360-degree hexagram wheel.
     gate_arc = (longitude - 300.0) % 360.0
     gate_index = min(63, int(gate_arc / GATE_WIDTH))
     within_gate = gate_arc - gate_index * GATE_WIDTH
@@ -136,7 +138,7 @@ def coordinate(planet: str, longitude: float, cusps: tuple[float, ...]) -> dict[
             "gate_width_degrees": GATE_WIDTH,
             "nested_divisions": {"line": 6, "color": 6, "tone": 6, "base": 5},
             "base_width_arc_seconds": round(base_width * 3600, 6),
-            "wheel_base_intervals": 69120,
+            "gate_subdivision_base_intervals": 69120,
             "dependencies": "Line, Color, Tone and Base are nested residues of longitude, not independent variables.",
         },
     }
@@ -256,10 +258,11 @@ def calculate_chart(birth_date: str, birth_time: str, place: str) -> dict[str, A
         "houses": {"personality": list(personality_cusps), "design": list(design_cusps)},
         "address_contract": {
             "field_order": list(ADDRESS_FIELDS),
-            "wheel": {"degrees": 360, "gates": 64, "lines": 384, "colors": 2304, "tones": 13824, "bases": 69120},
-            "boundary": "69,120 is the Base-level wheel implementation, not the full Stellar Proximology state space.",
+            "zodiac": {"degrees": 360, "coordinate": "tropical ecliptic longitude"},
+            "gate_subdivisions": {"gates": 64, "lines": 384, "colors": 2304, "tones": 13824, "bases": 69120},
+            "boundary": "69,120 is the Base-level gate subdivision table, not the full Stellar Proximology state space; 360 degrees belongs to the zodiac, not a separate hexagram wheel.",
         },
-        "epistemic_status": "deterministic astronomical and wheel calculations; interpretations and behavioral hypotheses remain separate",
+        "epistemic_status": "deterministic astronomical zodiac and gate-mapping calculations; interpretations and behavioral hypotheses remain separate",
     }
     chart["proportion_of_perspective"] = proportion_of_perspective(chart)
     return chart

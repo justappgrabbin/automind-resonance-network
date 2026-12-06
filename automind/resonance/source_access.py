@@ -15,6 +15,7 @@ COMMITS = {
     "decision-cabinet": "c2b1451ac7a7fd2498fb50413fd35d92d752126b",
     "bazi-profile": "0681c16c92488a7da6b5cab9d6dcc5714658a94d",
     "mylife-vault": "39dad64cc42695a3de75ec93253527cd4cb0f2d1",
+    "human-design-llm": "0d4590683b81542aedc15e4e7738f75ccbd3cbee",
 }
 REPOSITORIES = {
     **{source_id: f"https://github.com/joyozhang333-lgtm/{source_id}" for source_id in COMMITS},
@@ -26,6 +27,7 @@ TERMS = {
     "decision-cabinet": ["LICENSE", "THIRD_PARTY_CONTENT.md", "SECURITY.md"],
     "bazi-profile": ["LICENSE"],
     "mylife-vault": ["LICENSE"],
+    "human-design-llm": ["LICENSE"],
 }
 
 
