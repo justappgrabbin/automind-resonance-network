@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CGC-for-Code v0.8 — Computational Grammar Coder</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
+    background: #0a0a0f;
+    color: #e0e0e0;
+    min-height: 100vh;
+    padding: 20px;
+  }
+  h1 {
+    font-size: 1.4rem;
+    color: #00ff88;
+    margin-bottom: 8px;
+    text-shadow: 0 0 10px #00ff8833;
+  }
+  .subtitle {
+    color: #888;
+    font-size: 0.85rem;
+    margin-bottom: 20px;
+  }
+  .container {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  @media (max-width: 900px) {
+    .container { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: #111118;
+    border: 1px solid #222;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .panel-header {
+    background: #16161f;
+    padding: 12px 16px;
+    border-bottom: 1px solid #222;
+    font-size: 0.9rem;
+    color: #aaa;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .panel-header span { color: #00ff88; font-weight: bold; }
+  textarea, .output {
+    width: 100%;
+    min-height: 400px;
+    padding: 16px;
+    background: #0d0d14;
+    border: none;
+    color: #e0e0e0;
+    font-family: inherit;
+    font-size: 0.85rem;
+    line-height: 1.6;
+    resize: vertical;
+    outline: none;
+  }
+  .output {
+    white-space: pre-wrap;
+    overflow-y: auto;
+  }
+  .token-line {
+    display: flex;
+    align-items: baseline;
+    padding: 2px 0;
+    border-bottom: 1px solid #1a1a2a;
+  }
+  .token-text {
+    min-width: 180px;
+    color: #fff;
+    font-weight: 500;
+  }
+  .token-arrow { color: #666; margin: 0 8px; }
+  .token-code {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.8rem;
+    font-weight: bold;
+  }
+  .code-1 { background: #1a3a1a; color: #4eff4e; } /* DECLARATOR */
+  .code-2 { background: #1a3a2a; color: #4eff8e; } /* DECLARATOR_BINDING */
+  .code-3 { background: #1a2a3a; color: #4e8eff; } /* DECLARATOR_TYPE */
+  .code-9 { background: #3a1a1a; color: #ff4e4e; } /* CALL_EXPRESSION */
+  .code-10 { background: #3a2a1a; color: #ff8e4e; } /* NEW_EXPRESSION */
+  .code-11 { background: #3a1a2a; color: #ff4e8e; } /* CONSTRUCTOR */
+  .code-17 { background: #2a1a3a; color: #8e4eff; } /* MEMBER_ACCESS */
+  .code-18 { background: #2a2a3a; color: #8e8eff; } /* OPTIONAL_MEMBER */
+  .code-19 { background: #1a1a3a; color: #4e4eff; } /* INDEX_ACCESS */
+  .code-20 { background: #3a3a1a; color: #ffff4e; } /* SPREAD */
+  .code-25 { background: #1a3a3a; color: #4effff; } /* TYPE_REFERENCE */
+  .code-26 { background: #2a3a3a; color: #8effff; } /* TYPE_PARAMETER */
+  .code-27 { background: #1a2a2a; color: #4e8e8e; } /* TYPE_ARGUMENT */
+  .code-28 { background: #2a2a1a; color: #8e8e4e; } /* TYPE_ASSERTION */
+  .code-33 { background: #3a1a3a; color: #ff4eff; } /* CONTROL_FLOW */
+  .code-34 { background: #3a2a2a; color: #ff8e8e; } /* CONTROL_JUMP */
+  .code-35 { background: #2a3a1a; color: #8eff4e; } /* CONTROL_DEFER */
+  .code-41 { background: #1a3a3a; color: #4effff; } /* ASYNC_DECLARATOR */
+  .code-42 { background: #2a3a2a; color: #8eff8e; } /* AWAIT_OPERATOR */
+  .code-43 { background: #3a3a2a; color: #ffff8e; } /* PROMISE_CHAIN */
+  .code-44 { background: #3a2a3a; color: #ff8eff; } /* EFFECT */
+  .code-49 { background: #2a2a3a; color: #8e8eff; } /* LITERAL */
+  .code-50 { background: #1a1a2a; color: #8888ff; } /* IDENTIFIER */
+  .code-51 { background: #2a1a2a; color: #ff88ff; } /* TEMPLATE_LITERAL */
+  .code-57 { background: #1a2a1a; color: #4eff4e; } /* META_TYPEOF */
+  .code-58 { background: #2a2a1a; color: #8e8e4e; } /* META_INSTANCEOF */
+  .code-59 { background: #2a1a1a; color: #8e4e4e; } /* META_IN */
+  .code-60 { background: #1a1a3a; color: #4e4eff; } /* IMPORT */
+  .code-61 { background: #1a2a1a; color: #4eff4e; } /* EXPORT */
+  .code-62 { background: #222; color: #888; } /* PUNCTUATION */
+  .code-63 { background: #1a1a1a; color: #aaa; } /* OPERATOR */
+  .code-64 { background: #3a0000; color: #ff0000; } /* UNKNOWN */
+  .ambig { color: #ff8800; font-size: 0.75rem; margin-left: 8px; }
+  .frame { color: #00ff88; font-size: 0.75rem; margin-left: 4px; }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    padding: 16px;
+    background: #16161f;
+    border-top: 1px solid #222;
+  }
+  .stat-box {
+    text-align: center;
+    padding: 10px;
+    background: #0d0d14;
+    border-radius: 6px;
+  }
+  .stat-value {
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: #00ff88;
+  }
+  .stat-label {
+    font-size: 0.75rem;
+    color: #888;
+    margin-top: 4px;
+  }
+  .btn {
+    background: #00ff88;
+    color: #000;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 4px;
+    font-family: inherit;
+    font-weight: bold;
+    cursor: pointer;
+    font-size: 0.85rem;
+  }
+  .btn:hover { background: #00cc6a; }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 12px 16px;
+    background: #16161f;
+    border-top: 1px solid #222;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.75rem;
+  }
+  .legend-color {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+  }
+  .missing-frames {
+    padding: 12px 16px;
+    background: #1a0a0a;
+    border-top: 1px solid #330000;
+    color: #ff6666;
+    font-size: 0.8rem;
+  }
+  .expanded-frames {
+    padding: 12px 16px;
+    background: #0a1a0a;
+    border-top: 1px solid #003300;
+    color: #66ff66;
+    font-size: 0.8rem;
+  }
+  .mesh-msg {
+    padding: 12px 16px;
+    background: #0a0a1a;
+    border-top: 1px solid #000033;
+    color: #6666ff;
+    font-size: 0.8rem;
+    max-height: 200px;
+    overflow-y: auto;
+  }
+</style>
+</head>
+<body>
+
+<h1>CGC-for-Code v0.8</h1>
+<div class="subtitle">Computational Grammar Coder for Code — Based on Klein & Simmons 1963</div>
+
+<div class="container">
+  <div class="panel">
+    <div class="panel-header">
+      <span>INPUT</span>
+      <button class="btn" onclick="runAnalysis()">ANALYZE</button>
+    </div>
+    <textarea id="input" placeholder="Paste JavaScript/TypeScript code here...">const fetchData = async () => {
+  const response = await fetch('/api/data');
+  const data = await response.json();
+  return data.items.filter(item => item.active);
+};
+
+class UserManager {
+  constructor() {
+    this.users = new Map();
+  }
+
+  async addUser(userData) {
+    const user = new User(userData);
+    this.users.set(user.id, user);
+    return user;
+  }
+
+  getUserById(id) {
+    return this.users.get(id);
+  }
+}
+
+export default UserManager;</textarea>
+  </div>
+
+  <div class="panel">
+    <div class="panel-header">
+      <span>OUTPUT</span>
+      <div>
+        <button class="btn" onclick="showTokens()" style="margin-right:8px">TOKENS</button>
+        <button class="btn" onclick="showJSON()">JSON</button>
+      </div>
+    </div>
+    <div class="output" id="output"></div>
+    <div class="stats" id="stats"></div>
+    <div class="legend" id="legend"></div>
+    <div class="expanded-frames" id="expanded" style="display:none"></div>
+    <div class="missing-frames" id="missing" style="display:none"></div>
+    <div class="mesh-msg" id="mesh" style="display:none"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// CGC-for-Code v0.8 — Inline Engine
+// ============================================================
+
+const CODES = {
+  DECLARATOR: 1, DECLARATOR_BINDING: 2, DECLARATOR_TYPE: 3,
+  CALL_EXPRESSION: 9, NEW_EXPRESSION: 10, CONSTRUCTOR: 11,
+  MEMBER_ACCESS: 17, OPTIONAL_MEMBER: 18, INDEX_ACCESS: 19, SPREAD: 20,
+  TYPE_REFERENCE: 25, TYPE_PARAMETER: 26, TYPE_ARGUMENT: 27, TYPE_ASSERTION: 28,
+  CONTROL_FLOW: 33, CONTROL_JUMP: 34, CONTROL_DEFER: 35,
+  ASYNC_DECLARATOR: 41, AWAIT_OPERATOR: 42, PROMISE_CHAIN: 43, EFFECT: 44,
+  LITERAL: 49, IDENTIFIER: 50, TEMPLATE_LITERAL: 51,
+  META_TYPEOF: 57, META_INSTANCEOF: 58, META_IN: 59,
+  IMPORT: 60, EXPORT: 61, PUNCTUATION: 62, OPERATOR: 63, UNKNOWN: 64,
+};
+
+const CODE_NAMES = {};
+for (const [name, val] of Object.entries(CODES)) { CODE_NAMES[val] = name; }
+
+const FUNCTION_WORDS = {
+  'function': [1], 'class': [1], 'const': [2], 'let': [2], 'var': [2],
+  'type': [3], 'interface': [3], 'enum': [3], 'async': [41], 'await': [42],
+  'if': [33], 'else': [33], 'for': [33], 'while': [33], 'switch': [33], 'case': [33],
+  'return': [34], 'break': [34], 'continue': [34], 'throw': [34],
+  'try': [35], 'catch': [35], 'finally': [35],
+  'typeof': [57], 'instanceof': [58], 'in': [59],
+  'import': [60], 'export': [61], 'from': [60],
+  'new': [10], 'this': [50], 'super': [50],
+  'true': [49], 'false': [49], 'null': [49], 'undefined': [49],
+  'delete': [63], 'void': [63], 'yield': [34],
+  'constructor': [11], 'static': [1], 'extends': [63], 'implements': [63],
+  'public': [1], 'private': [1], 'protected': [1], 'readonly': [1],
+  'declare': [1], 'namespace': [3], 'module': [3],
+  'require': [9], 'debugger': [44], 'with': [33], 'do': [33], 'of': [63],
+  'default': [61],
+  ';': [62], ',': [62], '.': [62], '(': [62], ')': [62], '{': [62], '}': [62],
+  '[': [62], ']': [62], ':': [62], '?': [63], '=>': [63], '...': [20],
+  '===': [63], '!==': [63], '==': [63], '!=': [63], '>=': [63], '<=': [63],
+  '++': [63], '--': [63], '&&': [63], '||': [63], '??': [63], '?.': [18],
+  '=': [63], '+': [63], '-': [63], '*': [63], '/': [63], '%': [63],
+  '!': [63], '&': [63], '|': [63], '^': [63], '~': [63], '<': [63], '>': [63],
+};
+
+const BUILT_INS = {
+  'console': [50], 'window': [50], 'document': [50], 'global': [50], 'process': [50],
+  'Math': [50], 'JSON': [50],
+  'Array': [25], 'Object': [25], 'String': [25], 'Number': [25], 'Boolean': [25],
+  'Date': [25], 'RegExp': [25], 'Error': [25], 'Promise': [25], 'Map': [25],
+  'Set': [25], 'WeakMap': [25], 'WeakSet': [25], 'Symbol': [25], 'Proxy': [25],
+  'Reflect': [25], 'Intl': [25],
+  'fetch': [50], 'setTimeout': [50], 'setInterval': [50], 'clearTimeout': [50],
+  'clearInterval': [50], 'parseInt': [50], 'parseFloat': [50], 'isNaN': [50],
+  'isFinite': [50], 'eval': [50], 'alert': [50], 'confirm': [50], 'prompt': [50],
+  'then': [43], 'catch': [43], 'finally': [43],
+  'map': [50], 'filter': [50], 'reduce': [50], 'forEach': [50], 'find': [50],
+  'some': [50], 'every': [50], 'includes': [50], 'indexOf': [50], 'slice': [50],
+  'splice': [50], 'push': [50], 'pop': [50], 'shift': [50], 'unshift': [50],
+  'join': [50], 'split': [50], 'trim': [50], 'toString': [50], 'valueOf': [50],
+  'hasOwnProperty': [50], 'keys': [50], 'values': [50], 'entries': [50],
+  'assign': [50], 'create': [50], 'defineProperty': [50], 'getPrototypeOf': [50],
+  'setPrototypeOf': [50], 'freeze': [50], 'seal': [50], 'isFrozen': [50],
+  'isSealed': [50], 'isExtensible': [50], 'preventExtensions': [50],
+  'from': [50], 'of': [50], 'isArray': [50], 'now': [50], 'random': [50],
+  'floor': [50], 'ceil': [50], 'round': [50], 'abs': [50], 'min': [50],
+  'max': [50], 'pow': [50], 'sqrt': [50], 'log': [44], 'warn': [44],
+  'error': [44], 'info': [44], 'dir': [44], 'table': [44], 'time': [44],
+  'timeEnd': [44], 'group': [44], 'groupEnd': [44], 'trace': [44],
+  'assert': [44], 'count': [44], 'countReset': [44], 'profile': [44], 'profileEnd': [44],
+};
+
+function tokenize(source) {
+  const tokens = [];
+  let pos = 0;
+  const len = source.length;
+  while (pos < len) {
+    const c = source[pos];
+    if (/\s/.test(c)) { pos++; continue; }
+    if (c === '"' || c === "'" || c === '`') {
+      let e = pos + 1;
+      while (e < len && source[e] !== c) { if (source[e] === '\\') e++; e++; }
+      tokens.push({ text: source.slice(pos, e + 1), type: 'string', pos: pos, isLiteral: true });
+      pos = e + 1; continue;
+    }
+    if (/\d/.test(c) || (c === '.' && /\d/.test(source[pos + 1]))) {
+      let e = pos;
+      while (e < len && /[\d.eE+-]/.test(source[e])) e++;
+      tokens.push({ text: source.slice(pos, e), type: 'number', pos: pos, isLiteral: true });
+      pos = e; continue;
+    }
+    if (c === '/' && source[pos + 1] === '/') {
+      let e = pos + 2;
+      while (e < len && source[e] !== '\n') e++;
+      tokens.push({ text: source.slice(pos, e), type: 'comment', pos: pos });
+      pos = e; continue;
+    }
+    if (c === '/' && source[pos + 1] === '*') {
+      let e = pos + 2;
+      while (e < len - 1 && !(source[e] === '*' && source[e + 1] === '/')) e++;
+      tokens.push({ text: source.slice(pos, e + 2), type: 'comment', pos: pos });
+      pos = e + 2; continue;
+    }
+    const t2 = source.slice(pos, pos + 2);
+    const t3 = source.slice(pos, pos + 3);
+    if (FUNCTION_WORDS[t3]) { tokens.push({ text: t3, type: 'operator', pos: pos }); pos += 3; continue; }
+    if (FUNCTION_WORDS[t2]) { tokens.push({ text: t2, type: 'operator', pos: pos }); pos += 2; continue; }
+    if (FUNCTION_WORDS[c]) { tokens.push({ text: c, type: 'punctuation', pos: pos }); pos++; continue; }
+    if (/[a-zA-Z_$]/.test(c)) {
+      let e = pos;
+      while (e < len && /[a-zA-Z0-9_$]/.test(source[e])) e++;
+      tokens.push({ text: source.slice(pos, e), type: 'identifier', pos: pos, isWord: true });
+      pos = e; continue;
+    }
+    if (/[+\-*\/%=!&|^~<>]/.test(c)) {
+      tokens.push({ text: c, type: 'operator', pos: pos, isOperator: true });
+      pos++; continue;
+    }
+    tokens.push({ text: c, type: 'unknown', pos: pos });
+    pos++;
+  }
+  for (let i = 0; i < tokens.length; i++) {
+    tokens[i].prev = i > 0 ? tokens[i - 1] : null;
+    tokens[i].next = i < tokens.length - 1 ? tokens[i + 1] : null;
+    tokens[i].nextNext = i < tokens.length - 2 ? tokens[i + 2] : null;
+    tokens[i].index = i;
+  }
+  return tokens;
+}
+
+function suffixTest1(token) {
+  const r = [];
+  if (token.next && token.next.text === '(') r.push(9);
+  if (token.prev && token.prev.text === 'new' && /^[A-Z]/.test(token.text)) r.push(10);
+  if (token.next && token.next.text === '.') r.push(17);
+  if (token.next && token.next.text === '?.') r.push(18);
+  if (token.next && token.next.text === '[') r.push(19);
+  if (token.prev && token.prev.text === '...') r.push(20);
+  if (token.prev && token.prev.text === 'as') r.push(28);
+  if (token.next && token.next.text === '!' && !token.next.isOperator) r.push(28);
+  if (token.next && token.next.text === '<') { r.push(27); r.push(63); }
+  return r.length > 0 ? r : null;
+}
+
+function suffixTest2(token) {
+  const r = [];
+  const t = token.text;
+  if (!/^[a-zA-Z_$]/.test(t)) return null;
+  if (/^[A-Z][a-zA-Z0-9_$]*$/.test(t) && !/^[A-Z_]+$/.test(t)) { r.push(25); r.push(1); }
+  if (/^[A-Z][A-Z0-9_]+$/.test(t)) r.push(49);
+  if (/^_[a-z][a-zA-Z0-9_$]*$/.test(t)) r.push(50);
+  if (/^(is|has|can|should|will|did|was)[A-Z]/.test(t)) r.push(50);
+  if (/^use[A-Z]/.test(t)) r.push(9);
+  if (/^handle[A-Z]/.test(t)) r.push(50);
+  if (/^on[A-Z]/.test(t)) r.push(50);
+  if (/^(set|get)[A-Z]/.test(t)) r.push(50);
+  if (/\x24$/.test(t)) r.push(50);
+  if (r.length === 0) r.push(50);
+  return r;
+}
+
+function inferChainType(token) {
+  const prev = token.prev;
+  const next = token.next;
+  if (prev && prev.text === '.') {
+    if (next && next.text === '(') return [9];
+    return [17];
+  }
+  if (prev && prev.text === '?.') {
+    if (next && next.text === '(') return [9];
+    return [18];
+  }
+  return null;
+}
+
+function collectDeclarations(tokens) {
+  const declarations = new Set();
+  const classNames = new Set();
+  const functionNames = new Set();
+  const methodNames = new Set();
+  const propertyNames = new Set();
+  const paramNames = new Set();
+  let braceDepth = 0, parenDepth = 0, inClass = false, classBraceDepth = 0;
+
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    const p = t.prev;
+    const n = t.next;
+
+    if (t.text === '{') {
+      braceDepth++;
+      if (inClass && classBraceDepth === 0) classBraceDepth = braceDepth;
+    }
+    if (t.text === '}') {
+      if (inClass && braceDepth === classBraceDepth) { inClass = false; classBraceDepth = 0; }
+      braceDepth--;
+    }
+    if (t.text === '(') parenDepth++;
+    if (t.text === ')') parenDepth--;
+
+    if (p && (p.text === 'const' || p.text === 'let' || p.text === 'var') && t.type === 'identifier') {
+      declarations.add(t.text);
+    }
+    if (p && p.text === 'function' && t.type === 'identifier' && !inClass) {
+      declarations.add(t.text); functionNames.add(t.text);
+    }
+    if (p && p.text === 'function' && p.prev && p.prev.text === 'async' && t.type === 'identifier' && !inClass) {
+      declarations.add(t.text); functionNames.add(t.text);
+    }
+    if (p && p.text === 'class' && t.type === 'identifier') {
+      declarations.add(t.text); classNames.add(t.text); inClass = true;
+    }
+    if (inClass && t.type === 'identifier' && n && n.text === '(' && p && p.text !== '.' && p.text !== '?.') {
+      methodNames.add(t.text); declarations.add(t.text);
+    }
+    if (parenDepth > 0 && p && (p.text === '(' || p.text === ',') && t.type === 'identifier' && n && (n.text === ',' || n.text === ')' || n.text === '=')) {
+      paramNames.add(t.text); declarations.add(t.text);
+    }
+    if (p && p.text === 'this' && p.prev && p.prev.text === '.' && t.type === 'identifier' && n && n.text === '=') {
+      propertyNames.add(t.text); declarations.add(t.text);
+    }
+    if (p && (p.text === '{' || p.text === '[') && t.type === 'identifier' && n && (n.text === ',' || n.text === '}' || n.text === ']')) {
+      declarations.add(t.text);
+    }
+    if (p && p.text === ',' && t.type === 'identifier' && n && (n.text === ',' || n.text === '}' || n.text === ']')) {
+      declarations.add(t.text);
+    }
+  }
+  return { declarations, classNames, functionNames, methodNames, propertyNames, paramNames };
+}
+
+let CONTEXT_FRAMES = {
+  '2.1.62': [[50]], '2.2.62': [[50, 9]], '2.3.62': [[50, 9, 49]],
+  '1.1.62': [[50]], '1.2.62': [[50, 26]], '41.1.62': [[1]], '41.2.62': [[1, 50]], '41.3.62': [[1, 50, 50]],
+  '10.1.62': [[25]], '10.2.62': [[25, 50]], '34.1.62': [[50]], '34.2.62': [[50, 9]],
+  '42.1.62': [[9]], '42.2.62': [[9, 50]], '17.1.62': [[50]], '17.2.62': [[50, 9]], '17.3.62': [[50, 9, 49]],
+  '63.1.62': [[50]], '63.2.62': [[50, 9]], '62.1.62': [[50]], '62.2.62': [[50, 50]], '62.3.62': [[50, 50, 50]],
+  '62.1.63': [[50]], '62.2.63': [[50, 50]], '33.1.62': [[50]], '33.2.62': [[50, 50]],
+  '60.1.62': [[50]], '60.2.62': [[50, 50]], '61.1.62': [[50]], '61.2.62': [[50, 50]],
+  '25.1.62': [[27]], '25.2.62': [[27, 50]], '9.1.62': [[50]], '9.2.62': [[50, 49]], '9.3.62': [[50, 49, 50]],
+  '50.1.62': [[9]], '50.2.62': [[9, 50]], '50.1.63': [[50]], '50.2.63': [[50, 50]],
+  '1.1.63': [[50]], '2.1.63': [[50]], '62.1.1': [[50]], '62.1.2': [[50]], '62.1.41': [[50]],
+  '50.1.1': [[50]], '50.1.2': [[50]], '50.1.41': [[50]], '50.1.9': [[50]], '50.1.10': [[50]],
+  '50.1.17': [[50]], '50.1.25': [[50]], '50.1.33': [[50]], '50.1.34': [[50]], '50.1.42': [[50]],
+  '50.1.50': [[50]], '50.1.62': [[50]], '50.1.63': [[50]],
+};
+
+function getFrameKey(l, m, r) { return `${l}.${m}.${r}`; }
+
+function contextFrameTest(token, tokens) {
+  const idx = token.index;
+  let leftCode = null, leftIdx = idx - 1;
+  while (leftIdx >= 0) {
+    if (tokens[leftIdx].finalCodes && tokens[leftIdx].finalCodes.length === 1) {
+      leftCode = tokens[leftIdx].finalCodes[0]; break;
+    }
+    leftIdx--;
+  }
+  let rightCode = null, rightIdx = idx + 1;
+  while (rightIdx < tokens.length) {
+    if (tokens[rightIdx].finalCodes && tokens[rightIdx].finalCodes.length === 1) {
+      rightCode = tokens[rightIdx].finalCodes[0]; break;
+    }
+    rightIdx++;
+  }
+  if (leftCode === null || rightCode === null) return null;
+  let middleCount = 0;
+  for (let i = leftIdx + 1; i < rightIdx; i++) {
+    if (!tokens[i].finalCodes || tokens[i].finalCodes.length > 1) middleCount++;
+  }
+  const key = getFrameKey(leftCode, middleCount, rightCode);
+  const frame = CONTEXT_FRAMES[key];
+  if (frame) {
+    let posInMiddle = 0;
+    for (let i = leftIdx + 1; i < idx; i++) {
+      if (!tokens[i].finalCodes || tokens[i].finalCodes.length > 1) posInMiddle++;
+    }
+    if (posInMiddle < frame.length) return frame[posInMiddle];
+  }
+  return { missingFrame: key, leftCode, middleCount, rightCode, tokenText: token.text };
+}
+
+function intersect(arrays) {
+  if (!Array.isArray(arrays) || arrays.length === 0) return [];
+  const valid = arrays.filter(a => Array.isArray(a) && a.length > 0);
+  if (valid.length === 0) return [];
+  if (valid.length === 1) return [...valid[0]];
+  let result = [...valid[0]];
+  for (let i = 1; i < valid.length; i++) {
+    const s = new Set(valid[i]);
+    result = result.filter(x => s.has(x));
+  }
+  return result;
+}
+
+function proposeResolution(token, tokens) {
+  const chain = inferChainType(token);
+  if (chain && chain.length === 1) return chain;
+  const st1 = suffixTest1(token);
+  if (st1 && st1.length === 1) return st1;
+  const st2 = suffixTest2(token);
+  if (st2 && st2.length === 1) return st2;
+  return [50];
+}
+
+function expandFrames(missingFrames, tokens) {
+  const added = [];
+  for (const mf of missingFrames) {
+    if (!mf.missingFrame || CONTEXT_FRAMES[mf.missingFrame]) continue;
+    for (const t of tokens) {
+      if (t.preliminaryCodes && t.preliminaryCodes.length > 1 && t.text === mf.tokenText) {
+        const resolution = proposeResolution(t, tokens);
+        CONTEXT_FRAMES[mf.missingFrame] = [resolution];
+        added.push({ frame: mf.missingFrame, resolution: resolution.map(c => CODE_NAMES[c]) });
+        break;
+      }
+    }
+  }
+  return added;
+}
+
+function codeTokens(source, options = {}) {
+  const autoExpand = options.autoExpand !== false;
+  const maxIterations = options.maxIterations || 5;
+  let tokens = tokenize(source);
+  let allMissingFrames = [];
+  let allExpandedFrames = [];
+
+  for (let iteration = 0; iteration < maxIterations; iteration++) {
+    const missingFrames = [];
+    const { declarations, classNames, functionNames, methodNames, propertyNames, paramNames } = collectDeclarations(tokens);
+
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i];
+      const testResults = [];
+
+      if (BUILT_INS[token.text]) testResults.push(BUILT_INS[token.text]);
+      const isDict = FUNCTION_WORDS[token.text] !== undefined;
+      if (isDict) testResults.push(FUNCTION_WORDS[token.text]);
+
+      if (!isDict && (token.type === 'identifier' || token.type === 'string' || token.type === 'number')) {
+        const st1 = suffixTest1(token);
+        if (st1) testResults.push(st1);
+      }
+      if (!isDict && token.type === 'identifier') {
+        const st2 = suffixTest2(token);
+        if (st2) testResults.push(st2);
+      }
+      if (token.isLiteral) testResults.push([49]);
+
+      if (!isDict && token.type === 'identifier') {
+        const chain = inferChainType(token);
+        if (chain) testResults.push(chain);
+      }
+
+      if (token.type === 'identifier' && !isDict && !BUILT_INS[token.text]) {
+        if (declarations.has(token.text)) testResults.push([50]);
+        if (classNames.has(token.text)) testResults.push([25]);
+        if (functionNames.has(token.text)) testResults.push([50]);
+        if (methodNames.has(token.text)) testResults.push([50]);
+        if (propertyNames.has(token.text)) testResults.push([50]);
+        if (paramNames.has(token.text)) testResults.push([50]);
+      }
+
+      if (testResults.length === 0) {
+        if (token.type === 'identifier' || token.type === 'string' || token.type === 'number') {
+          testResults.push([50]);
+        } else {
+          testResults.push([64]);
+        }
+      }
+
+      token.testCodes = testResults;
+      token.preliminaryCodes = intersect(testResults);
+      if (token.preliminaryCodes.length === 0) token.preliminaryCodes = [64];
+    }
+
+    for (const token of tokens) {
+      if (token.preliminaryCodes.length > 1) {
+        const frameResult = contextFrameTest(token, tokens);
+        if (frameResult && frameResult.missingFrame) {
+          missingFrames.push(frameResult);
+          token.frameCodes = null;
+        } else if (frameResult) {
+          token.frameCodes = frameResult;
+        }
+      }
+    }
+
+    for (const token of tokens) {
+      if (token.frameCodes) {
+        const fs = new Set(token.frameCodes);
+        token.finalCodes = token.preliminaryCodes.filter(c => fs.has(c));
+        if (token.finalCodes.length === 0) token.finalCodes = token.preliminaryCodes;
+      } else {
+        token.finalCodes = token.preliminaryCodes;
+      }
+      token.isAmbiguous = token.finalCodes.length > 1;
+    }
+
+    allMissingFrames = allMissingFrames.concat(missingFrames);
+
+    if (autoExpand && missingFrames.length > 0) {
+      const added = expandFrames(missingFrames, tokens);
+      if (added.length > 0) {
+        allExpandedFrames = allExpandedFrames.concat(added);
+        continue;
+      }
+    }
+    break;
+  }
+
+  return { 
+    tokens, 
+    missingFrames: allMissingFrames, 
+    expandedFrames: allExpandedFrames,
+    declarations: Array.from(collectDeclarations(tokens).declarations),
+    contextFrames: CONTEXT_FRAMES
+  };
+}
+
+function formatTag(code) { return CODE_NAMES[code] || `CODE_${code}`; }
+
+// ============================================================
+// UI FUNCTIONS
+// ============================================================
+
+let lastResult = null;
+
+function runAnalysis() {
+  const source = document.getElementById('input').value;
+  const result = codeTokens(source, { autoExpand: true, maxIterations: 5 });
+  lastResult = result;
+  showTokens();
+  updateStats(result);
+  updateLegend();
+  updateExpanded(result);
+  updateMissing(result);
+}
+
+function showTokens() {
+  if (!lastResult) return;
+  const output = document.getElementById('output');
+  let html = '';
+  for (const token of lastResult.tokens) {
+    const code = token.finalCodes[0];
+    const codes = token.finalCodes.map(c => `<span class="token-code code-${c}">${formatTag(c)}</span>`).join(' ');
+    const ambig = token.isAmbiguous ? '<span class="ambig">[AMBIGUOUS]</span>' : '';
+    const frame = token.frameCodes ? '<span class="frame">[FRAME]</span>' : '';
+    html += `<div class="token-line"><span class="token-text">${escapeHtml(token.text)}</span><span class="token-arrow">→</span>${codes}${ambig}${frame}</div>`;
+  }
+  output.innerHTML = html;
+}
+
+function showJSON() {
+  if (!lastResult) return;
+  const output = document.getElementById('output');
+  const json = lastResult.tokens.map(t => ({
+    text: t.text, pos: t.pos, type: t.type,
+    codes: t.finalCodes.map(formatTag),
+    isAmbiguous: t.isAmbiguous
+  }));
+  output.innerHTML = `<pre style="color:#888;font-size:0.8rem">${escapeHtml(JSON.stringify(json, null, 2))}</pre>`;
+}
+
+function updateStats(result) {
+  const stats = document.getElementById('stats');
+  const total = result.tokens.length;
+  const unambiguous = result.tokens.filter(t => !t.isAmbiguous).length;
+  const ambiguous = result.tokens.filter(t => t.isAmbiguous).length;
+  const unknown = result.tokens.filter(t => t.finalCodes.includes(64)).length;
+  const declarations = result.declarations ? result.declarations.length : 0;
+  const expanded = result.expandedFrames ? result.expandedFrames.length : 0;
+
+  stats.innerHTML = `
+    <div class="stat-box"><div class="stat-value">${total}</div><div class="stat-label">TOKENS</div></div>
+    <div class="stat-box"><div class="stat-value" style="color:#4eff4e">${unambiguous}</div><div class="stat-label">UNAMBIGUOUS</div></div>
+    <div class="stat-box"><div class="stat-value" style="color:#ff8800">${ambiguous}</div><div class="stat-label">AMBIGUOUS</div></div>
+    <div class="stat-box"><div class="stat-value" style="color:#ff4e4e">${unknown}</div><div class="stat-label">UNKNOWN</div></div>
+  `;
+}
+
+function updateLegend() {
+  const legend = document.getElementById('legend');
+  const usedCodes = new Set();
+  if (lastResult) {
+    for (const t of lastResult.tokens) usedCodes.add(t.finalCodes[0]);
+  }
+  let html = '';
+  for (const code of usedCodes) {
+    html += `<div class="legend-item"><div class="legend-color" style="background:var(--c${code}, #666)"></div><span>${formatTag(code)}</span></div>`;
+  }
+  legend.innerHTML = html;
+}
+
+function updateExpanded(result) {
+  const div = document.getElementById('expanded');
+  if (result.expandedFrames && result.expandedFrames.length > 0) {
+    div.style.display = 'block';
+    div.innerHTML = '<strong>AUTO-EXPANDED FRAMES:</strong><br>' + 
+      result.expandedFrames.map(ef => `  ${ef.frame} -> ${ef.resolution.join(', ')}`).join('<br>');
+  } else {
+    div.style.display = 'none';
+  }
+}
+
+function updateMissing(result) {
+  const div = document.getElementById('missing');
+  if (result.missingFrames && result.missingFrames.length > 0) {
+    const unique = [];
+    const seen = new Set();
+    for (const mf of result.missingFrames) {
+      if (!seen.has(mf.missingFrame)) { seen.add(mf.missingFrame); unique.push(mf); }
+    }
+    if (unique.length > 0) {
+      div.style.display = 'block';
+      div.innerHTML = '<strong>MISSING FRAMES:</strong><br>' + 
+        unique.map(mf => `  ${mf.missingFrame} (left=${formatTag(mf.leftCode)}, right=${formatTag(mf.rightCode)})`).join('<br>');
+    } else {
+      div.style.display = 'none';
+    }
+  } else {
+    div.style.display = 'none';
+  }
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+// Auto-run on load
+window.addEventListener('load', runAnalysis);
+</script>
+
+</body>
+</html>
