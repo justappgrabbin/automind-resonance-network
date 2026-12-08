@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>64-Gate Universal Matrix - Consciousness ↔ Code</title>
+    <style>
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #e0e0e0;
+            font-family: 'Courier New', monospace;
+            padding: 20px;
+            margin: 0;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        h1 {
+            background: linear-gradient(90deg, #8B5CF6, #EC4899);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-align: center;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #a0a0a0;
+            margin-bottom: 30px;
+        }
+        .controls {
+            background: rgba(139, 92, 246, 0.1);
+            border: 1px solid #8B5CF6;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .controls input, .controls select {
+            background: #1a1a2e;
+            border: 1px solid #8B5CF6;
+            color: #e0e0e0;
+            padding: 8px;
+            margin: 5px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+        .controls button {
+            background: linear-gradient(135deg, #8B5CF6, #EC4899);
+            border: none;
+            color: white;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            margin: 5px;
+        }
+        .controls button:hover {
+            opacity: 0.8;
+        }
+        .gate-display {
+            background: rgba(0,0,0,0.3);
+            border: 1px solid #8B5CF6;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .dimension {
+            background: rgba(139, 92, 246, 0.05);
+            border-left: 3px solid #8B5CF6;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 4px;
+        }
+        .dimension h3 {
+            color: #EC4899;
+            margin-top: 0;
+        }
+        .code-block {
+            background: #0a0a0a;
+            border: 1px solid #333;
+            padding: 10px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 0.9em;
+        }
+        .dimension-label {
+            display: inline-block;
+            background: #8B5CF6;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 3px;
+            font-size: 0.8em;
+            margin-right: 10px;
+        }
+        .tag {
+            display: inline-block;
+            background: rgba(236, 72, 153, 0.3);
+            border: 1px solid #EC4899;
+            padding: 2px 8px;
+            border-radius: 3px;
+            margin: 2px;
+            font-size: 0.85em;
+        }
+        .matrix-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 10px;
+            margin-top: 20px;
+        }
+        .gate-cell {
+            background: rgba(139, 92, 246, 0.1);
+            border: 1px solid #8B5CF6;
+            padding: 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-align: center;
+        }
+        .gate-cell:hover {
+            background: rgba(139, 92, 246, 0.3);
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🜃 64-GATE UNIVERSAL MATRIX ⚛</h1>
+        <div class="subtitle">5-Dimensional Consciousness ↔ Code Translation System</div>
+        
+        <div class="controls">
+            <h3>Query the Matrix</h3>
+            <div>
+                <label>Gate: </label>
+                <input type="number" id="gateInput" min="1" max="64" value="14" placeholder="1-64">
+                
+                <label>Search: </label>
+                <input type="text" id="searchInput" placeholder="empowerment, calculation, etc">
+                
+                <label>Dimension: </label>
+                <select id="dimensionSelect">
+                    <option value="all">All Dimensions</option>
+                    <option value="numerical">Numerical</option>
+                    <option value="semantic">Semantic</option>
+                    <option value="code">Code</option>
+                    <option value="dna">DNA</option>
+                    <option value="function">Function</option>
+                </select>
+                
+                <button onclick="queryGate()">Query Gate</button>
+                <button onclick="searchMatrix()">Search Matrix</button>
+                <button onclick="showAllGates()">Show All Gates</button>
+                <button onclick="exportMatrix()">Export Matrix</button>
+            </div>
+        </div>
+        
+        <div id="results" class="gate-display"></div>
+        <div id="grid" class="matrix-grid"></div>
+    </div>
+
+    <script>
+// ============================================================================
+// THE UNIVERSAL MATRIX - 64 GATES × 5 DIMENSIONS
+// ============================================================================
+
+const UNIVERSAL_MATRIX = {
+    
+    metadata: {
+        version: "1.0.0",
+        created: "2026-01-20",
+        dimensions: ['numerical', 'semantic', 'code', 'dna', 'function'],
+        totalGates: 64,
+        lines: 6,
+        colors: 6,
+        tones: 6,
+        bases: 5
+    },
+    
+    // Gate definitions with all 5 dimensions
+    gates: {
+        
+        1: {
+            numerical: {
+                gate: 1,
+                hexagram: 1,
+                center: "G",
+                quarter: 1,
+                theme: "Initiation",
+                degrees: [0, 5.625],
+                codon: "CTT"
+            },
+            semantic: {
+                name: "The Creative",
+                keywords: ["creativity", "self-expression", "direction", "leadership"],
+                description: "Pure creative expression and direction for the self",
+                iching: "The Creative - Ch'ien",
+                archetype: "The Creator"
+            },
+            code: {
+                html: '<div class="gate-1 creative"><h3>Creative Expression</h3><div class="content">{{self_direction}}</div></div>',
+                javascript: 'function expressCreatively(input) { return { direction: input.rawEnergy, expression: "unique" }; }',
+                css: '.gate-1 { background: linear-gradient(135deg, #FF6B6B, #FF8E53); border-radius: 8px; }',
+                python: 'def gate_1_creative(self_energy): return {"direction": self_energy, "type": "creative"}',
+                json: '{ "gate": 1, "active": true, "energy": "creative", "center": "G" }'
+            },
+            dna: {
+                glyphs: "🜂☰✨",
+                tags: ["CRE", "DIR", "SELF"],
+                scientific: "creative_impulse_mechanism",
+                spiritual: "divine_creative_force",
+                philosophical: "will_to_create",
+                biological: "codon_CTT_leucine",
+                framework: "human_design_g_center"
+            },
+            function: {
+                does: "initiates_creative_direction",
+                affects: ["self_expression", "identity_formation", "creative_output"],
+                triggers: ["need_for_uniqueness", "creative_pressure"],
+                outputs: ["directed_creative_energy", "self_identity_signal"]
+            }
+        },
+
+        2: {
+            numerical: {
+                gate: 2,
+                hexagram: 2,
+                center: "G",
+                quarter: 3,
+                theme: "Duality",
+                degrees: [5.625, 11.25],
+                codon: "CAG"
+            },
+            semantic: {
+                name: "The Receptive",
+                keywords: ["receptivity", "direction", "higher_knowing", "geometry"],
+                description: "Receptive direction for the self through universal patterns",
+                iching: "The Receptive - K'un",
+                archetype: "The Receiver"
+            },
+            code: {
+                html: '<div class="gate-2 receptive"><canvas id="sacred-geometry"></canvas><div class="direction">{{higher_guidance}}</div></div>',
+                javascript: 'function receiveDirection(universe) { return { geometry: calculateSacredPattern(), knowing: universe.wisdom }; }',
+                css: '.gate-2 { background: radial-gradient(circle, #667EEA, #764BA2); }',
+                python: 'def gate_2_receptive(cosmic_input): return {"pattern": sacred_geometry(cosmic_input), "knowing": "universal"}',
+                json: '{ "gate": 2, "receptive": true, "geometry": "sacred", "center": "G" }'
+            },
+            dna: {
+                glyphs: "☷📐🌀",
+                tags: ["REC", "GEO", "KNOW"],
+                scientific: "pattern_recognition_system",
+                spiritual: "receptivity_to_divine_order",
+                philosophical: "platonic_forms_reception",
+                biological: "codon_CAG_glutamine",
+                framework: "human_design_higher_knowing"
+            },
+            function: {
+                does: "receives_universal_direction",
+                affects: ["life_direction", "pattern_recognition", "cosmic_alignment"],
+                triggers: ["need_for_direction", "universal_signals"],
+                outputs: ["geometric_knowing", "directional_clarity"]
+            }
+        },
+
+        14: {
+            numerical: {
+                gate: 14,
+                hexagram: 14,
+                center: "Sacral",
+                quarter: 2,
+                theme: "Purpose",
+                degrees: [73.125, 78.75],
+                codon: "ATG"
+            },
+            semantic: {
+                name: "Power Skills",
+                keywords: ["empowerment", "skills", "resources", "mastery"],
+                description: "Empowerment through demonstrated competence and resource management",
+                iching: "Possession in Great Measure",
+                archetype: "The Master"
+            },
+            code: {
+                html: '<section class="gate-14 power-skills"><div class="skill-display">{{competence_level}}</div><div class="resources">{{managed_resources}}</div></section>',
+                javascript: 'function demonstrateSkills(competence, resources) { return { power: competence * resources, mastery: competence > 0.7 }; }',
+                css: '.gate-14 { background: linear-gradient(135deg, #8B5CF6, #EC4899); padding: 20px; border: 2px solid gold; }',
+                python: 'def gate_14_power_skills(skill_level, resources): return {"empowerment": skill_level * resources, "mastery": skill_level > 0.7}',
+                json: '{ "gate": 14, "sacral": true, "power": "skills", "resources": "abundant" }'
+            },
+            dna: {
+                glyphs: "🜃⚛🌀",
+                tags: ["POW", "SKL", "EMP"],
+                scientific: "competence_based_influence_mechanism",
+                spiritual: "dharmic_power_through_mastery",
+                philosophical: "virtue_through_demonstrated_capability",
+                biological: "codon_ATG_methionine_start",
+                framework: "human_design_sacral_response"
+            },
+            function: {
+                does: "generates_empowerment_through_skills",
+                affects: ["resource_management", "capability_demonstration", "influence_field"],
+                triggers: ["skill_development_opportunities", "resource_challenges"],
+                outputs: ["mastery_signal", "empowerment_frequency", "resource_magnetism"]
+            }
+        },
+
+        27: {
+            numerical: {
+                gate: 27,
+                hexagram: 27,
+                center: "Sacral",
+                quarter: 1,
+                theme: "Initiation",
+                degrees: [146.25, 151.875],
+                codon: "TCA"
+            },
+            semantic: {
+                name: "Nourishment",
+                keywords: ["caring", "nourishment", "responsibility", "nurturing"],
+                description: "Caring for and nourishing others through responsible nurturing",
+                iching: "Nourishment - Providing",
+                archetype: "The Nurturer"
+            },
+            code: {
+                html: '<article class="gate-27 nourishment"><div class="caring">{{care_capacity}}</div><div class="nurtured">{{those_nourished}}</div></article>',
+                javascript: 'function nourish(others, resources) { return { caring: provideCare(others), responsibility: manageNurturing(resources) }; }',
+                css: '.gate-27 { background: linear-gradient(135deg, #10B981, #34D399); padding: 15px; border-radius: 12px; }',
+                python: 'def gate_27_nourishment(care_energy, recipients): return {"nourishment": distribute_care(care_energy, recipients), "responsibility": True}',
+                json: '{ "gate": 27, "sacral": true, "caring": true, "nourishment": "active" }'
+            },
+            dna: {
+                glyphs: "🍃💚🤲",
+                tags: ["NUR", "CAR", "RES"],
+                scientific: "altruistic_resource_distribution",
+                spiritual: "compassionate_service_energy",
+                philosophical: "ethics_of_care",
+                biological: "codon_TCA_serine",
+                framework: "human_design_caring_response"
+            },
+            function: {
+                does: "provides_nourishment_and_care",
+                affects: ["community_wellbeing", "resource_distribution", "nurturing_field"],
+                triggers: ["others_needs", "caring_impulse"],
+                outputs: ["nourishment_flow", "responsibility_signal", "caring_frequency"]
+            }
+        },
+
+        // Template for remaining gates (showing structure)
+        3: { numerical: { gate: 3, hexagram: 3, center: "Sacral", quarter: 1, degrees: [11.25, 16.875], codon: "GCC" }, semantic: { name: "Ordering", keywords: ["mutation", "innovation", "chaos"], description: "Innovation through chaos and mutation", iching: "Difficulty at the Beginning", archetype: "The Innovator" }, code: { html: '<div class="gate-3">{{innovation}}</div>', javascript: 'function innovate() { return chaos.organize(); }', css: '.gate-3 { background: #3B82F6; }', python: 'def gate_3(): return organize_chaos()', json: '{ "gate": 3 }' }, dna: { glyphs: "⚡🔄", tags: ["MUT", "INN"], scientific: "mutation_mechanism", spiritual: "creative_chaos", philosophical: "innovation_principle", biological: "codon_GCC_alanine", framework: "human_design_mutation" }, function: { does: "generates_innovation", affects: ["change", "evolution"], triggers: ["chaos"], outputs: ["new_patterns"] } },
+        
+        4: { numerical: { gate: 4, hexagram: 4, center: "Ajna", quarter: 1, degrees: [16.875, 22.5], codon: "TAG" }, semantic: { name: "Formulization", keywords: ["answers", "logic", "formulas"], description: "Mental formulas and logical answers", iching: "Youthful Folly", archetype: "The Thinker" }, code: { html: '<div class="gate-4">{{formula}}</div>', javascript: 'function formulize(question) { return logicalAnswer(question); }', css: '.gate-4 { background: #10B981; }', python: 'def gate_4(q): return formula(q)', json: '{ "gate": 4 }' }, dna: { glyphs: "🧠📐", tags: ["FOR", "LOG"], scientific: "logical_processing", spiritual: "mental_clarity", philosophical: "rational_thought", biological: "codon_TAG_stop", framework: "human_design_mental" }, function: { does: "creates_mental_formulas", affects: ["understanding", "logic"], triggers: ["questions"], outputs: ["answers"] } },
+
+        5: { numerical: { gate: 5, hexagram: 5, center: "Sacral", quarter: 2, degrees: [22.5, 28.125], codon: "TGA" }, semantic: { name: "Fixed Patterns", keywords: ["rhythm", "patterns", "waiting"], description: "Natural rhythms and fixed patterns", iching: "Waiting", archetype: "The Waiter" }, code: { html: '<div class="gate-5">{{rhythm}}</div>', javascript: 'function waitForTiming(pattern) { return rhythm.align(pattern); }', css: '.gate-5 { background: #F59E0B; }', python: 'def gate_5(): return wait_for_rhythm()', json: '{ "gate": 5 }' }, dna: { glyphs: "⏰🌊", tags: ["RHY", "TIM"], scientific: "circadian_rhythm", spiritual: "divine_timing", philosophical: "temporal_patterns", biological: "codon_TGA_stop", framework: "human_design_timing" }, function: { does: "maintains_rhythm", affects: ["timing", "cycles"], triggers: ["natural_cycles"], outputs: ["aligned_action"] } },
+
+        6: { numerical: { gate: 6, hexagram: 6, center: "Solar Plexus", quarter: 2, degrees: [28.125, 33.75], codon: "TGG" }, semantic: { name: "Friction", keywords: ["intimacy", "emotion", "friction"], description: "Emotional intimacy through friction", iching: "Conflict", archetype: "The Intimate" }, code: { html: '<div class="gate-6">{{emotion}}</div>', javascript: 'function createIntimacy(friction) { return emotional.depth(friction); }', css: '.gate-6 { background: #EC4899; }', python: 'def gate_6(f): return intimacy(f)', json: '{ "gate": 6 }' }, dna: { glyphs: "💖⚡", tags: ["EMO", "INT"], scientific: "emotional_bonding", spiritual: "heart_connection", philosophical: "relational_depth", biological: "codon_TGG_tryptophan", framework: "human_design_emotional" }, function: { does: "generates_intimacy", affects: ["relationships", "emotion"], triggers: ["friction"], outputs: ["deep_connection"] } },
+
+        7: { numerical: { gate: 7, hexagram: 7, center: "G", quarter: 2, degrees: [33.75, 39.375], codon: "TCG" }, semantic: { name: "The Role of Self", keywords: ["leadership", "direction", "democracy"], description: "Leadership through democratic interaction", iching: "The Army", archetype: "The Leader" }, code: { html: '<div class="gate-7">{{leadership}}</div>', javascript: 'function lead(collective) { return democratic.direction(collective); }', css: '.gate-7 { background: #8B5CF6; }', python: 'def gate_7(c): return lead(c)', json: '{ "gate": 7 }' }, dna: { glyphs: "👑🗳️", tags: ["LED", "DEM"], scientific: "collective_coordination", spiritual: "servant_leadership", philosophical: "democratic_direction", biological: "codon_TCG_serine", framework: "human_design_leadership" }, function: { does: "provides_direction", affects: ["collective", "leadership"], triggers: ["group_need"], outputs: ["democratic_guidance"] } },
+
+        8: { numerical: { gate: 8, hexagram: 8, center: "Throat", quarter: 2, degrees: [39.375, 45], codon: "CGT" }, semantic: { name: "Contribution", keywords: ["expression", "contribution", "authenticity"], description: "Authentic contribution through expression", iching: "Holding Together", archetype: "The Contributor" }, code: { html: '<div class="gate-8">{{contribution}}</div>', javascript: 'function contribute(authentic) { return express.uniquely(authentic); }', css: '.gate-8 { background: #06B6D4; }', python: 'def gate_8(a): return contribute(a)', json: '{ "gate": 8 }' }, dna: { glyphs: "🎨🎤", tags: ["EXP", "CON"], scientific: "unique_expression_mechanism", spiritual: "authentic_voice", philosophical: "individual_contribution", biological: "codon_CGT_arginine", framework: "human_design_expression" }, function: { does: "expresses_contribution", affects: ["collective", "creativity"], triggers: ["authenticity"], outputs: ["unique_expression"] } },
+
+        9: { numerical: { gate: 9, hexagram: 9, center: "Sacral", quarter: 3, degrees: [45, 50.625], codon: "TGT" }, semantic: { name: "Focus", keywords: ["focus", "detail", "concentration"], description: "Power to focus on detail", iching: "The Taming Power of the Small", archetype: "The Focuser" }, code: { html: '<div class="gate-9">{{focus}}</div>', javascript: 'function focusEnergy(detail) { return concentrate.deeply(detail); }', css: '.gate-9 { background: #F59E0B; }', python: 'def gate_9(d): return focus(d)', json: '{ "gate": 9 }' }, dna: { glyphs: "🔍⚡", tags: ["FOC", "DET"], scientific: "attention_concentration", spiritual: "mindful_presence", philosophical: "detail_orientation", biological: "codon_TGT_cysteine", framework: "human_design_focus" }, function: { does: "concentrates_energy", affects: ["attention", "detail"], triggers: ["need_for_focus"], outputs: ["concentrated_power"] } },
+
+        10: { numerical: { gate: 10, hexagram: 10, center: "G", quarter: 3, degrees: [50.625, 56.25], codon: "CTA" }, semantic: { name: "Behavior of Self", keywords: ["love", "self-love", "behavior"], description: "Love of self in behavior", iching: "Treading", archetype: "The Self-Lover" }, code: { html: '<div class="gate-10">{{self_love}}</div>', javascript: 'function behaveLovingly(self) { return authentic.behavior(self); }', css: '.gate-10 { background: #EC4899; }', python: 'def gate_10(s): return self_love(s)', json: '{ "gate": 10 }' }, dna: { glyphs: "💖✨", tags: ["SELF", "LOV"], scientific: "self_regard_mechanism", spiritual: "divine_self_love", philosophical: "authentic_being", biological: "codon_CTA_leucine", framework: "human_design_self" }, function: { does: "expresses_self_love", affects: ["behavior", "identity"], triggers: ["self_acceptance"], outputs: ["authentic_action"] } },
+
+        11: { numerical: { gate: 11, hexagram: 11, center: "Ajna", quarter: 3, degrees: [56.25, 61.875], codon: "CAC" }, semantic: { name: "Ideas", keywords: ["ideas", "concepts", "mental"], description: "Stream of ideas and concepts", iching: "Peace", archetype: "The Ideator" }, code: { html: '<div class="gate-11">{{ideas}}</div>', javascript: 'function generateIdeas() { return mental.stream(); }', css: '.gate-11 { background: #10B981; }', python: 'def gate_11(): return idea_stream()', json: '{ "gate": 11 }' }, dna: { glyphs: "💡🌊", tags: ["IDE", "MEN"], scientific: "ideation_process", spiritual: "inspired_thought", philosophical: "conceptual_flow", biological: "codon_CAC_histidine", framework: "human_design_mental" }, function: { does: "generates_ideas", affects: ["thinking", "concepts"], triggers: ["mental_stimulus"], outputs: ["idea_stream"] } },
+
+        12: { numerical: { gate: 12, hexagram: 12, center: "Throat", quarter: 3, degrees: [61.875, 67.5], codon: "CAA" }, semantic: { name: "Caution", keywords: ["expression", "caution", "articulation"], description: "Cautious articulation and expression", iching: "Standstill", archetype: "The Articulator" }, code: { html: '<div class="gate-12">{{articulation}}</div>', javascript: 'function articulateCautiously(thought) { return express.carefully(thought); }', css: '.gate-12 { background: #06B6D4; }', python: 'def gate_12(t): return cautious_expression(t)', json: '{ "gate": 12 }' }, dna: { glyphs: "🗣️⚠️", tags: ["ART", "CAU"], scientific: "careful_communication", spiritual: "mindful_speech", philosophical: "prudent_expression", biological: "codon_CAA_glutamine", framework: "human_design_expression" }, function: { does: "articulates_cautiously", affects: ["communication", "timing"], triggers: ["need_to_speak"], outputs: ["careful_words"] } },
+
+        13: { numerical: { gate: 13, hexagram: 13, center: "G", quarter: 3, degrees: [67.5, 73.125], codon: "GCA" }, semantic: { name: "The Listener", keywords: ["listening", "secrets", "direction"], description: "Listening to secrets for direction", iching: "Fellowship with Men", archetype: "The Listener" }, code: { html: '<div class="gate-13">{{listening}}</div>', javascript: 'function listen(secrets) { return gather.stories(secrets); }', css: '.gate-13 { background: #8B5CF6; }', python: 'def gate_13(s): return listen(s)', json: '{ "gate": 13 }' }, dna: { glyphs: "👂📖", tags: ["LIS", "SEC"], scientific: "information_gathering", spiritual: "receptive_wisdom", philosophical: "collective_narrative", biological: "codon_GCA_alanine", framework: "human_design_listening" }, function: { does: "gathers_stories", affects: ["direction", "community"], triggers: ["shared_secrets"], outputs: ["collective_wisdom"] } },
+
+        15: { numerical: { gate: 15, hexagram: 15, center: "G", quarter: 2, degrees: [78.75, 84.375], codon: "AGG" }, semantic: { name: "Extremes", keywords: ["rhythm", "extremes", "humanity"], description: "Love of humanity through rhythm of extremes", iching: "Modesty", archetype: "The Humanitarian" }, code: { html: '<div class="gate-15">{{humanity}}</div>', javascript: 'function loveHumanity(extremes) { return balance.through(extremes); }', css: '.gate-15 { background: linear-gradient(90deg, #000, #FFF); }', python: 'def gate_15(e): return humanitarian(e)', json: '{ "gate": 15 }' }, dna: { glyphs: "🌍💫", tags: ["HUM", "EXT"], scientific: "diversity_appreciation", spiritual: "universal_love", philosophical: "humanitarianism", biological: "codon_AGG_arginine", framework: "human_design_extremes" }, function: { does: "loves_humanity", affects: ["tolerance", "acceptance"], triggers: ["diversity"], outputs: ["humanitarian_flow"] } },
+
+        16: { numerical: { gate: 16, hexagram: 16, center: "Throat", quarter: 2, degrees: [84.375, 90], codon: "AGA" }, semantic: { name: "Skills", keywords: ["enthusiasm", "skills", "expression"], description: "Enthusiastic expression of skills", iching: "Enthusiasm", archetype: "The Enthusiast" }, code: { html: '<div class="gate-16">{{enthusiasm}}</div>', javascript: 'function expressSkills(talent) { return enthusiastic.demonstration(talent); }', css: '.gate-16 { background: #F59E0B; }', python: 'def gate_16(t): return enthusiastic_skills(t)', json: '{ "gate": 16 }' }, dna: { glyphs: "✨🎯", tags: ["ENT", "SKL"], scientific: "passionate_competence", spiritual: "joyful_mastery", philosophical: "enthusiastic_excellence", biological: "codon_AGA_arginine", framework: "human_design_enthusiasm" }, function: { does: "expresses_enthusiasm", affects: ["skill_demonstration", "inspiration"], triggers: ["talent"], outputs: ["enthusiastic_expression"] } },
+
+        17: { numerical: { gate: 17, hexagram: 17, center: "Ajna", quarter: 2, degrees: [90, 95.625], codon: "AGC" }, semantic: { name: "Opinions", keywords: ["opinions", "logic", "mind"], description: "Logical opinions and perspectives", iching: "Following", archetype: "The Opinion-Maker" }, code: { html: '<div class="gate-17">{{opinion}}</div>', javascript: 'function formOpinion(data) { return logical.perspective(data); }', css: '.gate-17 { background: #10B981; }', python: 'def gate_17(d): return opinion(d)', json: '{ "gate": 17 }' }, dna: { glyphs: "💭📊", tags: ["OPI", "LOG"], scientific: "perspective_formation", spiritual: "mental_certainty", philosophical: "logical_viewpoint", biological: "codon_AGC_serine", framework: "human_design_opinion" }, function: { does: "forms_opinions", affects: ["perspective", "logic"], triggers: ["data"], outputs: ["logical_opinion"] } },
+
+        18: { numerical: { gate: 18, hexagram: 18, center: "Spleen", quarter: 2, degrees: [95.625, 101.25], codon: "AGT" }, semantic: { name: "Correction", keywords: ["correction", "patterns", "judgment"], description: "Correction of patterns through judgment", iching: "Work on What Has Been Spoiled", archetype: "The Corrector" }, code: { html: '<div class="gate-18">{{correction}}</div>', javascript: 'function correct(pattern) { return judge.and.fix(pattern); }', css: '.gate-18 { background: #EF4444; }', python: 'def gate_18(p): return correct(p)', json: '{ "gate": 18 }' }, dna: { glyphs: "🔧⚖️", tags: ["COR", "JUD"], scientific: "pattern_optimization", spiritual: "karmic_correction", philosophical: "critical_judgment", biological: "codon_AGT_serine", framework: "human_design_correction" }, function: { does: "corrects_patterns", affects: ["improvement", "judgment"], triggers: ["imperfection"], outputs: ["corrected_pattern"] } },
+
+        19: { numerical: { gate: 19, hexagram: 19, center: "Root", quarter: 1, degrees: [101.25, 106.875], codon: "ATT" }, semantic: { name: "Approach", keywords: ["needs", "sensitivity", "approach"], description: "Sensitivity to needs and approach", iching: "Approach", archetype: "The Sensitive One" }, code: { html: '<div class="gate-19">{{sensitivity}}</div>', javascript: 'function approachNeeds(sensitivity) { return respond.to.needs(sensitivity); }', css: '.gate-19 { background: #EC4899; }', python: 'def gate_19(s): return sensitive_approach(s)', json: '{ "gate": 19 }' }, dna: { glyphs: "🌸🤝", tags: ["SEN", "NEE"], scientific: "need_detection", spiritual: "compassionate_awareness", philosophical: "responsive_ethics", biological: "codon_ATT_isoleucine", framework: "human_design_sensitivity" }, function: { does: "senses_needs", affects: ["relationships", "community"], triggers: ["others_needs"], outputs: ["sensitive_response"] } },
+
+        20: { numerical: { gate: 20, hexagram: 20, center: "Throat", quarter: 1, degrees: [106.875, 112.5], codon: "ATC" }, semantic: { name: "The Now", keywords: ["presence", "awareness", "now"], description: "Awareness and presence in the now", iching: "Contemplation", archetype: "The Present One" }, code: { html: '<div class="gate-20">{{presence}}</div>', javascript: 'function bePresent() { return awareness.now(); }', css: '.gate-20 { background: #06B6D4; }', python: 'def gate_20(): return present_awareness()', json: '{ "gate": 20 }' }, dna: { glyphs: "🧘⏰", tags: ["PRE", "NOW"], scientific: "present_moment_awareness", spiritual: "mindful_presence", philosophical: "phenomenological_now", biological: "codon_ATC_isoleucine", framework: "human_design_presence" }, function: { does: "maintains_presence", affects: ["awareness", "action"], triggers: ["moment"], outputs: ["present_awareness"] } },
+
+        21: { numerical: { gate: 21, hexagram: 21, center: "Heart/Ego", quarter: 1, degrees: [112.5, 118.125], codon: "ATA" }, semantic: { name: "Control", keywords: ["control", "willpower", "authority"], description: "Willpower and control over resources", iching: "Biting Through", archetype: "The Controller" }, code: { html: '<div class="gate-21">{{control}}</div>', javascript: 'function controlResources(will) { return manage.with.will(will); }', css: '.gate-21 { background: linear-gradient(135deg, gold, #F59E0B); }', python: 'def gate_21(w): return willful_control(w)', json: '{ "gate": 21 }' }, dna: { glyphs: "👑💪", tags: ["CON", "WIL"], scientific: "resource_dominance", spiritual: "divine_right", philosophical: "willpower_ethics", biological: "codon_ATA_isoleucine", framework: "human_design_willpower" }, function: { does: "exerts_control", affects: ["resources", "authority"], triggers: ["will"], outputs: ["controlled_outcome"] } },
+
+        22: { numerical: { gate: 22, hexagram: 22, center: "Solar Plexus", quarter: 1, degrees: [118.125, 123.75], codon: "GGA" }, semantic: { name: "Grace", keywords: ["grace", "emotion", "openness"], description: "Emotional grace and openness", iching: "Grace", archetype: "The Graceful One" }, code: { html: '<div class="gate-22">{{grace}}</div>', javascript: 'function expressGrace(emotion) { return beautify.through(emotion); }', css: '.gate-22 { background: linear-gradient(135deg, #EC4899, #F9A8D4); }', python: 'def gate_22(e): return graceful_expression(e)', json: '{ "gate": 22 }' }, dna: { glyphs: "💫🎭", tags: ["GRA", "EMO"], scientific: "aesthetic_emotion", spiritual: "divine_grace", philosophical: "beauty_through_feeling", biological: "codon_GGA_glycine", framework: "human_design_grace" }, function: { does: "expresses_grace", affects: ["emotion", "aesthetics"], triggers: ["feeling"], outputs: ["graceful_presence"] } },
+
+        23: { numerical: { gate: 23, hexagram: 23, center: "Throat", quarter: 1, degrees: [123.75, 129.375], codon: "GGG" }, semantic: { name: "Assimilation", keywords: ["knowing", "assimilation", "expression"], description: "Assimilating and expressing knowing", iching: "Splitting Apart", archetype: "The Explainer" }, code: { html: '<div class="gate-23">{{explanation}}</div>', javascript: 'function explain(knowing) { return assimilate.and.express(knowing); }', css: '.gate-23 { background: #06B6D4; }', python: 'def gate_23(k): return explain(k)', json: '{ "gate": 23 }' }, dna: { glyphs: "🗣️💡", tags: ["ASS", "EXP"], scientific: "knowledge_integration", spiritual: "wisdom_transmission", philosophical: "explanatory_synthesis", biological: "codon_GGG_glycine", framework: "human_design_assimilation" }, function: { does: "assimilates_and_explains", affects: ["understanding", "communication"], triggers: ["knowing"], outputs: ["clear_explanation"] } },
+
+        24: { numerical: { gate: 24, hexagram: 24, center: "Ajna", quarter: 4, degrees: [129.375, 135], codon: "GGC" }, semantic: { name: "Rationalization", keywords: ["thinking", "rationalization", "return"], description: "Returning thoughts and rationalization", iching: "Return", archetype: "The Thinker" }, code: { html: '<div class="gate-24">{{thoughts}}</div>', javascript: 'function rationalize(thought) { return revisit.and.think(thought); }', css: '.gate-24 { background: #10B981; }', python: 'def gate_24(t): return rationalize(t)', json: '{ "gate": 24 }' }, dna: { glyphs: "🔄💭", tags: ["RAT", "THI"], scientific: "cognitive_recursion", spiritual: "contemplative_return", philosophical: "recursive_reasoning", biological: "codon_GGC_glycine", framework: "human_design_rationalization" }, function: { does: "rationalizes_thoughts", affects: ["thinking", "understanding"], triggers: ["mental_patterns"], outputs: ["rationalized_knowing"] } },
+
+        25: { numerical: { gate: 25, hexagram: 25, center: "G", quarter: 4, degrees: [135, 140.625], codon: "GGT" }, semantic: { name: "Innocence", keywords: ["spirit", "innocence", "love"], description: "Love of spirit through innocence", iching: "Innocence", archetype: "The Innocent" }, code: { html: '<div class="gate-25">{{spirit}}</div>', javascript: 'function loveSpirit() { return innocent.connection(); }', css: '.gate-25 { background: radial-gradient(circle, #FFF, #E0E7FF); }', python: 'def gate_25(): return innocent_spirit()', json: '{ "gate": 25 }' }, dna: { glyphs: "✨🕊️", tags: ["INN", "SPI"], scientific: "unconditioned_response", spiritual: "divine_innocence", philosophical: "natural_virtue", biological: "codon_GGT_glycine", framework: "human_design_spirit" }, function: { does: "embodies_innocence", affects: ["spirit", "connection"], triggers: ["natural_state"], outputs: ["innocent_love"] } },
+
+        26: { numerical: { gate: 26, hexagram: 26, center: "Heart/Ego", quarter: 4, degrees: [140.625, 146.25], codon: "GCG" }, semantic: { name: "The Trickster", keywords: ["ego", "willpower", "sales"], description: "Willpower to sell and persuade", iching: "The Taming Power of the Great", archetype: "The Salesperson" }, code: { html: '<div class="gate-26">{{persuasion}}</div>', javascript: 'function sellIdea(will, idea) { return persuade.with.will(will, idea); }', css: '.gate-26 { background: linear-gradient(135deg, gold, #F59E0B); }', python: 'def gate_26(w, i): return persuasive_will(w, i)', json: '{ "gate": 26 }' }, dna: { glyphs: "🎩💼", tags: ["PER", "WIL"], scientific: "influential_communication", spiritual: "divine_persuasion", philosophical: "rhetoric_ethics", biological: "codon_GCG_alanine", framework: "human_design_trickster" }, function: { does: "persuades_through_will", affects: ["influence", "sales"], triggers: ["willpower"], outputs: ["persuasive_message"] } },
+
+        28: { numerical: { gate: 28, hexagram: 28, center: "Spleen", quarter: 4, degrees: [151.875, 157.5], codon: "GCT" }, semantic: { name: "The Game Player", keywords: ["purpose", "struggle", "risk"], description: "Struggle and risk for purpose", iching: "Preponderance of the Great", archetype: "The Risk-Taker" }, code: { html: '<div class="gate-28">{{risk}}</div>', javascript: 'function takeRisk(purpose) { return struggle.for(purpose); }', css: '.gate-28 { background: #EF4444; }', python: 'def gate_28(p): return purposeful_risk(p)', json: '{ "gate": 28 }' }, dna: { glyphs: "🎲⚔️", tags: ["RIS", "PUR"], scientific: "survival_gambling", spiritual: "sacred_struggle", philosophical: "purposeful_risk", biological: "codon_GCT_alanine", framework: "human_design_struggle" }, function: { does: "takes_risks", affects: ["purpose", "survival"], triggers: ["challenge"], outputs: ["purposeful_struggle"] } },
+
+        29: { numerical: { gate: 29, hexagram: 29, center: "Sacral", quarter: 4, degrees: [157.5, 163.125], codon: "GCC" }, semantic: { name: "Commitment", keywords: ["perseverance", "commitment", "response"], description: "Sacral commitment and perseverance", iching: "The Abysmal", archetype: "The Committed" }, code: { html: '<div class="gate-29">{{commitment}}</div>', javascript: 'function commit(response) { return persevere.through(response); }', css: '.gate-29 { background: linear-gradient(135deg, #8B5CF6, #EC4899); }', python: 'def gate_29(r): return committed_response(r)', json: '{ "gate": 29 }' }, dna: { glyphs: "🔥💪", tags: ["COM", "PER"], scientific: "sustained_engagement", spiritual: "devotional_commitment", philosophical: "perseverance_ethics", biological: "codon_GCC_alanine", framework: "human_design_commitment" }, function: { does: "commits_sacrally", affects: ["perseverance", "completion"], triggers: ["sacral_response"], outputs: ["sustained_effort"] } },
+
+        30: { numerical: { gate: 30, hexagram: 30, center: "Solar Plexus", quarter: 4, degrees: [163.125, 168.75], codon: "TCC" }, semantic: { name: "Desire", keywords: ["desire", "emotion", "fate"], description: "Emotional desire and fate", iching: "The Clinging Fire", archetype: "The Desirer" }, code: { html: '<div class="gate-30">{{desire}}</div>', javascript: 'function desireEmotionally(fate) { return emotional.longing(fate); }', css: '.gate-30 { background: linear-gradient(135deg, #F59E0B, #EF4444); }', python: 'def gate_30(f): return emotional_desire(f)', json: '{ "gate": 30 }' }, dna: { glyphs: "🔥💖", tags: ["DES", "EMO"], scientific: "motivational_emotion", spiritual: "divine_longing", philosophical: "desire_philosophy", biological: "codon_TCC_serine", framework: "human_design_desire" }, function: { does: "desires_emotionally", affects: ["motivation", "fate"], triggers: ["emotional_wave"], outputs: ["passionate_desire"] } },
+
+        31: { numerical: { gate: 31, hexagram: 31, center: "Throat", quarter: 4, degrees: [168.75, 174.375], codon: "TCT" }, semantic: { name: "Influence", keywords: ["leadership", "influence", "democracy"], description: "Democratic leadership and influence", iching: "Influence", archetype: "The Leader" }, code: { html: '<div class="gate-31">{{influence}}</div>', javascript: 'function influence(leadership) { return democratic.lead(leadership); }', css: '.gate-31 { background: linear-gradient(135deg, #8B5CF6, #06B6D4); }', python: 'def gate_31(l): return democratic_influence(l)', json: '{ "gate": 31 }' }, dna: { glyphs: "👑🗳️", tags: ["INF", "LED"], scientific: "collective_influence", spiritual: "servant_leadership", philosophical: "democratic_influence", biological: "codon_TCT_serine", framework: "human_design_influence" }, function: { does: "influences_democratically", affects: ["leadership", "collective"], triggers: ["elected_position"], outputs: ["democratic_direction"] } },
+
+        32: { numerical: { gate: 32, hexagram: 32, center: "Spleen", quarter: 4, degrees: [174.375, 180], codon: "TTA" }, semantic: { name: "Continuity", keywords: ["continuity", "intuition", "preservation"], description: "Intuitive preservation and continuity", iching: "Duration", archetype: "The Preserver" }, code: { html: '<div class="gate-32">{{continuity}}</div>', javascript: 'function preserve(intuition) { return maintain.continuity(intuition); }', css: '.gate-32 { background: #10B981; }', python: 'def gate_32(i): return intuitive_preservation(i)', json: '{ "gate": 32 }' }, dna: { glyphs: "🌿🔮", tags: ["CON", "INT"], scientific: "pattern_conservation", spiritual: "ancestral_wisdom", philosophical: "tradition_maintenance", biological: "codon_TTA_leucine", framework: "human_design_continuity" }, function: { does: "preserves_patterns", affects: ["continuity", "tradition"], triggers: ["intuition"], outputs: ["preserved_pattern"] } },
+
+        33: { numerical: { gate: 33, hexagram: 33, center: "Throat", quarter: 1, degrees: [180, 185.625], codon: "TTG" }, semantic: { name: "Privacy", keywords: ["retreat", "privacy", "reflection"], description: "Privacy and retreat for reflection", iching: "Retreat", archetype: "The Hermit" }, code: { html: '<div class="gate-33">{{privacy}}</div>', javascript: 'function retreat() { return reflect.privately(); }', css: '.gate-33 { background: linear-gradient(135deg, #6B7280, #4B5563); }', python: 'def gate_33(): return private_retreat()', json: '{ "gate": 33 }' }, dna: { glyphs: "🚪🧘", tags: ["PRI", "RET"], scientific: "solitary_processing", spiritual: "hermit_wisdom", philosophical: "contemplative_withdrawal", biological: "codon_TTG_leucine", framework: "human_design_privacy" }, function: { does: "retreats_privately", affects: ["reflection", "integration"], triggers: ["need_for_solitude"], outputs: ["integrated_wisdom"] } },
+
+        34: { numerical: { gate: 34, hexagram: 34, center: "Sacral", quarter: 1, degrees: [185.625, 191.25], codon: "TTT" }, semantic: { name: "Power", keywords: ["power", "strength", "energy"], description: "Pure sacral power and strength", iching: "The Power of the Great", archetype: "The Powerful" }, code: { html: '<div class="gate-34">{{power}}</div>', javascript: 'function expressPower(energy) { return raw.strength(energy); }', css: '.gate-34 { background: linear-gradient(135deg, #EF4444, #DC2626); }', python: 'def gate_34(e): return raw_power(e)', json: '{ "gate": 34 }' }, dna: { glyphs: "⚡💥", tags: ["POW", "STR"], scientific: "energy_expression", spiritual: "divine_power", philosophical: "strength_virtue", biological: "codon_TTT_phenylalanine", framework: "human_design_power" }, function: { does: "expresses_raw_power", affects: ["strength", "action"], triggers: ["sacral_energy"], outputs: ["powerful_action"] } },
+
+        35: { numerical: { gate: 35, hexagram: 35, center: "Throat", quarter: 1, degrees: [191.25, 196.875], codon: "TTC" }, semantic: { name: "Progress", keywords: ["experience", "progress", "change"], description: "Progress through experience and change", iching: "Progress", archetype: "The Experiencer" }, code: { html: '<div class="gate-35">{{progress}}</div>', javascript: 'function makeProgress(experience) { return advance.through(experience); }', css: '.gate-35 { background: linear-gradient(90deg, #06B6D4, #3B82F6); }', python: 'def gate_35(e): return experiential_progress(e)', json: '{ "gate": 35 }' }, dna: { glyphs: "🌅📈", tags: ["PRO", "EXP"], scientific: "experiential_learning", spiritual: "evolutionary_progress", philosophical: "growth_through_experience", biological: "codon_TTC_phenylalanine", framework: "human_design_progress" }, function: { does: "progresses_through_experience", affects: ["growth", "change"], triggers: ["new_experiences"], outputs: ["evolutionary_advancement"] } },
+
+        36: { numerical: { gate: 36, hexagram: 36, center: "Solar Plexus", quarter: 1, degrees: [196.875, 202.5], codon: "CTC" }, semantic: { name: "Crisis", keywords: ["crisis", "emotion", "experience"], description: "Emotional crisis and new experience", iching: "Darkening of the Light", archetype: "The Crisis Navigator" }, code: { html: '<div class="gate-36">{{crisis}}</div>', javascript: 'function navigateCrisis(emotion) { return experience.through(emotion); }', css: '.gate-36 { background: linear-gradient(135deg, #1F2937, #374151); }', python: 'def gate_36(e): return emotional_crisis(e)', json: '{ "gate": 36 }' }, dna: { glyphs: "🌑⚡", tags: ["CRI", "EMO"], scientific: "stress_response", spiritual: "dark_night_soul", philosophical: "crisis_transformation", biological: "codon_CTC_leucine", framework: "human_design_crisis" }, function: { does: "navigates_crisis", affects: ["emotion", "experience"], triggers: ["emotional_intensity"], outputs: ["crisis_wisdom"] } },
+
+        37: { numerical: { gate: 37, hexagram: 37, center: "Solar Plexus", quarter: 1, degrees: [202.5, 208.125], codon: "CTT" }, semantic: { name: "Friendship", keywords: ["family", "friendship", "community"], description: "Community and friendship bonds", iching: "The Family", archetype: "The Friend" }, code: { html: '<div class="gate-37">{{friendship}}</div>', javascript: 'function bondFamily(emotion) { return community.through(emotion); }', css: '.gate-37 { background: linear-gradient(135deg, #EC4899, #F9A8D4); }', python: 'def gate_37(e): return family_bonds(e)', json: '{ "gate": 37 }' }, dna: { glyphs: "👨‍👩‍👧‍👦💖", tags: ["FAM", "FRI"], scientific: "social_bonding", spiritual: "tribal_love", philosophical: "community_ethics", biological: "codon_CTT_leucine", framework: "human_design_family" }, function: { does: "creates_community", affects: ["family", "friendship"], triggers: ["emotional_bonds"], outputs: ["community_cohesion"] } },
+
+        38: { numerical: { gate: 38, hexagram: 38, center: "Root", quarter: 1, degrees: [208.125, 213.75], codon: "CTA" }, semantic: { name: "The Fighter", keywords: ["opposition", "purpose", "fight"], description: "Fighting for purpose and individuality", iching: "Opposition", archetype: "The Fighter" }, code: { html: '<div class="gate-38">{{fight}}</div>', javascript: 'function fightForPurpose(opposition) { return stand.for.meaning(opposition); }', css: '.gate-38 { background: linear-gradient(135deg, #EF4444, #DC2626); }', python: 'def gate_38(o): return purposeful_opposition(o)', json: '{ "gate": 38 }' }, dna: { glyphs: "⚔️🎯", tags: ["FIG", "PUR"], scientific: "resistance_mechanism", spiritual: "warrior_spirit", philosophical: "purposeful_struggle", biological: "codon_CTA_leucine", framework: "human_design_fighter" }, function: { does: "opposes_for_purpose", affects: ["meaning", "individuality"], triggers: ["opposition"], outputs: ["purposeful_resistance"] } },
+
+        39: { numerical: { gate: 39, hexagram: 39, center: "Root", quarter: 3, degrees: [213.75, 219.375], codon: "AAG" }, semantic: { name: "Provocation", keywords: ["provocation", "spirit", "emotion"], description: "Provocation of spirit and emotion", iching: "Obstruction", archetype: "The Provocateur" }, code: { html: '<div class="gate-39">{{provocation}}</div>', javascript: 'function provoke(spirit) { return emotional.provocation(spirit); }', css: '.gate-39 { background: linear-gradient(135deg, #F59E0B, #EF4444); }', python: 'def gate_39(s): return provoke_spirit(s)', json: '{ "gate": 39 }' }, dna: { glyphs: "⚡😤", tags: ["PRO", "SPI"], scientific: "activation_mechanism", spiritual: "divine_provocation", philosophical: "dialectical_tension", biological: "codon_AAG_lysine", framework: "human_design_provocation" }, function: { does: "provokes_spirit", affects: ["emotion", "activation"], triggers: ["obstruction"], outputs: ["provoked_energy"] } },
+
+        40: { numerical: { gate: 40, hexagram: 40, center: "Heart/Ego", quarter: 3, degrees: [219.375, 225], codon: "AAA" }, semantic: { name: "Aloneness", keywords: ["aloneness", "rest", "renewal"], description: "Aloneness for rest and renewal", iching: "Deliverance", archetype: "The Solitary" }, code: { html: '<div class="gate-40">{{aloneness}}</div>', javascript: 'function restAlone() { return renew.in.solitude(); }', css: '.gate-40 { background: linear-gradient(135deg, #6B7280, #9CA3AF); }', python: 'def gate_40(): return solitary_renewal()', json: '{ "gate": 40 }' }, dna: { glyphs: "🏔️💤", tags: ["ALO", "REN"], scientific: "restoration_mechanism", spiritual: "hermit_renewal", philosophical: "solitary_regeneration", biological: "codon_AAA_lysine", framework: "human_design_aloneness" }, function: { does: "renews_alone", affects: ["rest", "restoration"], triggers: ["exhaustion"], outputs: ["renewed_energy"] } },
+
+        41: { numerical: { gate: 41, hexagram: 41, center: "Root", quarter: 3, degrees: [225, 230.625], codon: "AAC" }, semantic: { name: "Decrease", keywords: ["fantasy", "desire", "contraction"], description: "Fantasy and desire through contraction", iching: "Decrease", archetype: "The Dreamer" }, code: { html: '<div class="gate-41">{{fantasy}}</div>', javascript: 'function fantasyDesire(contraction) { return dream.new.experiences(contraction); }', css: '.gate-41 { background: linear-gradient(135deg, #A855F7, #C084FC); }', python: 'def gate_41(c): return fantasy_desire(c)', json: '{ "gate": 41 }' }, dna: { glyphs: "🌙✨", tags: ["FAN", "DES"], scientific: "anticipatory_mechanism", spiritual: "visionary_desire", philosophical: "imagination_ethics", biological: "codon_AAC_asparagine", framework: "human_design_fantasy" }, function: { does: "generates_fantasy", affects: ["desire", "anticipation"], triggers: ["contraction"], outputs: ["dream_energy"] } },
+
+        42: { numerical: { gate: 42, hexagram: 42, center: "Sacral", quarter: 3, degrees: [230.625, 236.25], codon: "AAT" }, semantic: { name: "Increase", keywords: ["growth", "completion", "finishing"], description: "Growth through completion and finishing", iching: "Increase", archetype: "The Finisher" }, code: { html: '<div class="gate-42">{{growth}}</div>', javascript: 'function completeGrowth(cycle) { return finish.and.grow(cycle); }', css: '.gate-42 { background: linear-gradient(135deg, #10B981, #34D399); }', python: 'def gate_42(c): return growth_completion(c)', json: '{ "gate": 42 }' }, dna: { glyphs: "🌱📊", tags: ["GRO", "COM"], scientific: "completion_mechanism", spiritual: "fulfillment_cycle", philosophical: "teleological_completion", biological: "codon_AAT_asparagine", framework: "human_design_growth" }, function: { does: "completes_cycles", affects: ["growth", "finishing"], triggers: ["cycle_end"], outputs: ["completed_growth"] } },
+
+        43: { numerical: { gate: 43, hexagram: 43, center: "Ajna", quarter: 3, degrees: [236.25, 241.875], codon: "GAG" }, semantic: { name: "Breakthrough", keywords: ["insight", "breakthrough", "knowing"], description: "Mental breakthrough and insight", iching: "Breakthrough", archetype: "The Insightful" }, code: { html: '<div class="gate-43">{{insight}}</div>', javascript: 'function breakthrough(knowing) { return sudden.insight(knowing); }', css: '.gate-43 { background: linear-gradient(135deg, #FBBF24, #F59E0B); }', python: 'def gate_43(k): return mental_breakthrough(k)', json: '{ "gate": 43 }' }, dna: { glyphs: "💡⚡", tags: ["INS", "BRE"], scientific: "pattern_recognition_leap", spiritual: "divine_knowing", philosophical: "epistemic_breakthrough", biological: "codon_GAG_glutamic_acid", framework: "human_design_insight" }, function: { does: "generates_breakthroughs", affects: ["knowing", "innovation"], triggers: ["mental_pressure"], outputs: ["sudden_insight"] } },
+
+        44: { numerical: { gate: 44, hexagram: 44, center: "Spleen", quarter: 3, degrees: [241.875, 247.5], codon: "GAA" }, semantic: { name: "Alertness", keywords: ["instinct", "alertness", "memory"], description: "Instinctual alertness and memory", iching: "Coming to Meet", archetype: "The Alert One" }, code: { html: '<div class="gate-44">{{alertness}}</div>', javascript: 'function stayAlert(memory) { return instinct.warns(memory); }', css: '.gate-44 { background: linear-gradient(135deg, #EF4444, #F97316); }', python: 'def gate_44(m): return instinctual_alertness(m)', json: '{ "gate": 44 }' }, dna: { glyphs: "👁️⚠️", tags: ["ALE", "INS"], scientific: "threat_detection", spiritual: "ancestral_memory", philosophical: "instinctual_wisdom", biological: "codon_GAA_glutamic_acid", framework: "human_design_alertness" }, function: { does: "maintains_alertness", affects: ["survival", "memory"], triggers: ["pattern_recognition"], outputs: ["warning_signal"] } },
+
+        45: { numerical: { gate: 45, hexagram: 45, center: "Throat", quarter: 3, degrees: [247.5, 253.125], codon: "GAC" }, semantic: { name: "The Gatherer", keywords: ["gathering", "leadership", "resources"], description: "Gathering and leadership of resources", iching: "Gathering Together", archetype: "The Gatherer" }, code: { html: '<div class="gate-45">{{gathering}}</div>', javascript: 'function gather(resources) { return lead.collective(resources); }', css: '.gate-45 { background: linear-gradient(135deg, #8B5CF6, #A78BFA); }', python: 'def gate_45(r): return gather_resources(r)', json: '{ "gate": 45 }' }, dna: { glyphs: "🤝👑", tags: ["GAT", "LED"], scientific: "resource_aggregation", spiritual: "collective_stewardship", philosophical: "communal_leadership", biological: "codon_GAC_aspartic_acid", framework: "human_design_gatherer" }, function: { does: "gathers_resources", affects: ["leadership", "community"], triggers: ["collective_need"], outputs: ["gathered_power"] } },
+
+        46: { numerical: { gate: 46, hexagram: 46, center: "G", quarter: 3, degrees: [253.125, 258.75], codon: "GAT" }, semantic: { name: "The Determination of Self", keywords: ["love", "body", "being"], description: "Love of the body and being in form", iching: "Pushing Upward", archetype: "The Embodied" }, code: { html: '<div class="gate-46">{{embodiment}}</div>', javascript: 'function loveBody() { return being.in.form(); }', css: '.gate-46 { background: linear-gradient(135deg, #EC4899, #F472B6); }', python: 'def gate_46(): return body_love()', json: '{ "gate": 46 }' }, dna: { glyphs: "💖🧘", tags: ["BOD", "LOV"], scientific: "somatic_awareness", spiritual: "divine_embodiment", philosophical: "incarnation_love", biological: "codon_GAT_aspartic_acid", framework: "human_design_body" }, function: { does: "loves_embodiment", affects: ["physical_being", "luck"], triggers: ["body_awareness"], outputs: ["serendipity"] } },
+
+        47: { numerical: { gate: 47, hexagram: 47, center: "Ajna", quarter: 3, degrees: [258.75, 264.375], codon: "GTA" }, semantic: { name: "Realization", keywords: ["realization", "oppression", "mental"], description: "Mental realization through oppression", iching: "Oppression", archetype: "The Realizer" }, code: { html: '<div class="gate-47">{{realization}}</div>', javascript: 'function realize(oppression) { return mental.clarity(oppression); }', css: '.gate-47 { background: linear-gradient(135deg, #6366F1, #818CF8); }', python: 'def gate_47(o): return mental_realization(o)', json: '{ "gate": 47 }' }, dna: { glyphs: "🧠💫", tags: ["REA", "MEN"], scientific: "cognitive_breakthrough", spiritual: "enlightenment_flash", philosophical: "sudden_understanding", biological: "codon_GTA_valine", framework: "human_design_realization" }, function: { does: "realizes_meaning", affects: ["understanding", "clarity"], triggers: ["mental_pressure"], outputs: ["realization"] } },
+
+        48: { numerical: { gate: 48, hexagram: 48, center: "Spleen", quarter: 3, degrees: [264.375, 270], codon: "GTG" }, semantic: { name: "The Well", keywords: ["depth", "talent", "intuition"], description: "Depth of talent and intuitive knowing", iching: "The Well", archetype: "The Deep One" }, code: { html: '<div class="gate-48">{{depth}}</div>', javascript: 'function accessDepth(talent) { return intuitive.knowing(talent); }', css: '.gate-48 { background: linear-gradient(135deg, #0EA5E9, #38BDF8); }', python: 'def gate_48(t): return deep_talent(t)', json: '{ "gate": 48 }' }, dna: { glyphs: "🌊💎", tags: ["DEP", "TAL"], scientific: "pattern_database", spiritual: "ancient_wisdom", philosophical: "deep_knowledge", biological: "codon_GTG_valine", framework: "human_design_depth" }, function: { does: "accesses_depth", affects: ["talent", "wisdom"], triggers: ["need_for_depth"], outputs: ["deep_knowing"] } },
+
+        49: { numerical: { gate: 49, hexagram: 49, center: "Solar Plexus", quarter: 4, degrees: [270, 275.625], codon: "GTC" }, semantic: { name: "Revolution", keywords: ["revolution", "principles", "emotion"], description: "Emotional revolution and principles", iching: "Revolution", archetype: "The Revolutionary" }, code: { html: '<div class="gate-49">{{revolution}}</div>', javascript: 'function revolutionize(principles) { return emotional.change(principles); }', css: '.gate-49 { background: linear-gradient(135deg, #EF4444, #F97316); }', python: 'def gate_49(p): return revolution(p)', json: '{ "gate": 49 }' }, dna: { glyphs: "⚡🔥", tags: ["REV", "PRI"], scientific: "systemic_change", spiritual: "transformative_fire", philosophical: "revolutionary_ethics", biological: "codon_GTC_valine", framework: "human_design_revolution" }, function: { does: "initiates_revolution", affects: ["principles", "society"], triggers: ["injustice"], outputs: ["revolutionary_change"] } },
+
+        50: { numerical: { gate: 50, hexagram: 50, center: "Spleen", quarter: 4, degrees: [275.625, 281.25], codon: "GTT" }, semantic: { name: "Values", keywords: ["values", "instinct", "responsibility"], description: "Instinctual values and responsibility", iching: "The Cauldron", archetype: "The Guardian" }, code: { html: '<div class="gate-50">{{values}}</div>', javascript: 'function guardValues(instinct) { return responsible.caring(instinct); }', css: '.gate-50 { background: linear-gradient(135deg, #059669, #10B981); }', python: 'def gate_50(i): return instinctual_values(i)', json: '{ "gate": 50 }' }, dna: { glyphs: "🛡️💚", tags: ["VAL", "RES"], scientific: "value_preservation", spiritual: "sacred_responsibility", philosophical: "ethical_guardianship", biological: "codon_GTT_valine", framework: "human_design_values" }, function: { does: "guards_values", affects: ["responsibility", "care"], triggers: ["threat_to_values"], outputs: ["protective_action"] } },
+
+        51: { numerical: { gate: 51, hexagram: 51, center: "Heart/Ego", quarter: 4, degrees: [281.25, 286.875], codon: "ACG" }, semantic: { name: "Shock", keywords: ["shock", "arousal", "competition"], description: "Shock and competitive arousal", iching: "The Arousing", archetype: "The Competitor" }, code: { html: '<div class="gate-51">{{shock}}</div>', javascript: 'function shockAwaken(competition) { return compete.with.will(competition); }', css: '.gate-51 { background: linear-gradient(135deg, #FBBF24, #F59E0B); }', python: 'def gate_51(c): return competitive_shock(c)', json: '{ "gate": 51 }' }, dna: { glyphs: "⚡🏆", tags: ["SHO", "COM"], scientific: "arousal_mechanism", spiritual: "awakening_shock", philosophical: "competitive_excellence", biological: "codon_ACG_threonine", framework: "human_design_shock" }, function: { does: "shocks_system", affects: ["awakening", "competition"], triggers: ["challenge"], outputs: ["competitive_arousal"] } },
+
+        52: { numerical: { gate: 52, hexagram: 52, center: "Root", quarter: 4, degrees: [286.875, 292.5], codon: "ACA" }, semantic: { name: "Stillness", keywords: ["stillness", "focus", "concentration"], description: "Stillness and concentrated focus", iching: "Keeping Still", archetype: "The Still One" }, code: { html: '<div class="gate-52">{{stillness}}</div>', javascript: 'function beStill() { return focus.in.stillness(); }', css: '.gate-52 { background: linear-gradient(135deg, #4B5563, #6B7280); }', python: 'def gate_52(): return concentrated_stillness()', json: '{ "gate": 52 }' }, dna: { glyphs: "🧘🎯", tags: ["STI", "FOC"], scientific: "attention_stabilization", spiritual: "meditative_stillness", philosophical: "contemplative_focus", biological: "codon_ACA_threonine", framework: "human_design_stillness" }, function: { does: "maintains_stillness", affects: ["focus", "concentration"], triggers: ["pressure"], outputs: ["still_power"] } },
+
+        53: { numerical: { gate: 53, hexagram: 53, center: "Root", quarter: 4, degrees: [292.5, 298.125], codon: "ACC" }, semantic: { name: "Beginnings", keywords: ["development", "beginnings", "maturation"], description: "Development and maturation of beginnings", iching: "Development", archetype: "The Starter" }, code: { html: '<div class="gate-53">{{development}}</div>', javascript: 'function begin(process) { return mature.development(process); }', css: '.gate-53 { background: linear-gradient(135deg, #10B981, #34D399); }', python: 'def gate_53(p): return developmental_beginning(p)', json: '{ "gate": 53 }' }, dna: { glyphs: "🌱📈", tags: ["BEG", "DEV"], scientific: "developmental_initiation", spiritual: "sacred_beginning", philosophical: "genesis_process", biological: "codon_ACC_threonine", framework: "human_design_beginnings" }, function: { does: "initiates_development", affects: ["beginnings", "maturation"], triggers: ["new_cycle"], outputs: ["developmental_pressure"] } },
+
+        54: { numerical: { gate: 54, hexagram: 54, center: "Root", quarter: 4, degrees: [298.125, 303.75], codon: "ACT" }, semantic: { name: "Ambition", keywords: ["ambition", "drive", "transformation"], description: "Ambition and drive for transformation", iching: "The Marrying Maiden", archetype: "The Ambitious" }, code: { html: '<div class="gate-54">{{ambition}}</div>', javascript: 'function driveAmbition(transformation) { return fuel.transformation(transformation); }', css: '.gate-54 { background: linear-gradient(135deg, #DC2626, #EF4444); }', python: 'def gate_54(t): return ambitious_drive(t)', json: '{ "gate": 54 }' }, dna: { glyphs: "🚀⚡", tags: ["AMB", "DRI"], scientific: "motivational_drive", spiritual: "transformative_ambition", philosophical: "teleological_striving", biological: "codon_ACT_threonine", framework: "human_design_ambition" }, function: { does: "drives_ambition", affects: ["transformation", "achievement"], triggers: ["desire_to_rise"], outputs: ["ambitious_energy"] } },
+
+        55: { numerical: { gate: 55, hexagram: 55, center: "Solar Plexus", quarter: 4, degrees: [303.75, 309.375], codon: "CCA" }, semantic: { name: "Abundance", keywords: ["abundance", "emotion", "spirit"], description: "Emotional abundance of spirit", iching: "Abundance", archetype: "The Abundant" }, code: { html: '<div class="gate-55">{{abundance}}</div>', javascript: 'function experienceAbundance(emotion) { return spirit.fullness(emotion); }', css: '.gate-55 { background: linear-gradient(135deg, #FBBF24, #FCD34D); }', python: 'def gate_55(e): return emotional_abundance(e)', json: '{ "gate": 55 }' }, dna: { glyphs: "✨💫", tags: ["ABU", "SPI"], scientific: "emotional_amplitude", spiritual: "divine_abundance", philosophical: "spiritual_fullness", biological: "codon_CCA_proline", framework: "human_design_abundance" }, function: { does: "experiences_abundance", affects: ["emotion", "spirit"], triggers: ["emotional_wave"], outputs: ["abundant_feeling"] } },
+
+        56: { numerical: { gate: 56, hexagram: 56, center: "Throat", quarter: 4, degrees: [309.375, 315], codon: "CCG" }, semantic: { name: "Stimulation", keywords: ["storytelling", "stimulation", "wanderer"], description: "Stimulation through storytelling", iching: "The Wanderer", archetype: "The Storyteller" }, code: { html: '<div class="gate-56">{{storytelling}}</div>', javascript: 'function tellStories(experience) { return stimulate.through.story(experience); }', css: '.gate-56 { background: linear-gradient(135deg, #8B5CF6, #A78BFA); }', python: 'def gate_56(e): return storytelling(e)', json: '{ "gate": 56 }' }, dna: { glyphs: "📖✨", tags: ["STO", "STI"], scientific: "narrative_communication", spiritual: "mythic_transmission", philosophical: "experiential_sharing", biological: "codon_CCG_proline", framework: "human_design_storytelling" }, function: { does: "stimulates_through_story", affects: ["communication", "connection"], triggers: ["experience"], outputs: ["engaging_narrative"] } },
+
+        57: { numerical: { gate: 57, hexagram: 57, center: "Spleen", quarter: 4, degrees: [315, 320.625], codon: "CCC" }, semantic: { name: "Intuitive Clarity", keywords: ["intuition", "clarity", "instinct"], description: "Intuitive clarity and instinctual knowing", iching: "The Gentle", archetype: "The Intuitive" }, code: { html: '<div class="gate-57">{{intuition}}</div>', javascript: 'function intuitKnow() { return clear.intuition(); }', css: '.gate-57 { background: linear-gradient(135deg, #06B6D4, #22D3EE); }', python: 'def gate_57(): return intuitive_clarity()', json: '{ "gate": 57 }' }, dna: { glyphs: "🔮💫", tags: ["INT", "CLA"], scientific: "pattern_detection", spiritual: "psychic_knowing", philosophical: "immediate_apprehension", biological: "codon_CCC_proline", framework: "human_design_intuition" }, function: { does: "clarifies_intuitively", affects: ["knowing", "survival"], triggers: ["pattern_recognition"], outputs: ["clear_knowing"] } },
+
+        58: { numerical: { gate: 58, hexagram: 58, center: "Root", quarter: 1, degrees: [320.625, 326.25], codon: "CCT" }, semantic: { name: "Vitality", keywords: ["vitality", "joy", "correction"], description: "Vitality and joy through correction", iching: "The Joyous", archetype: "The Vital One" }, code: { html: '<div class="gate-58">{{vitality}}</div>', javascript: 'function expressVitality(joy) { return correct.with.joy(joy); }', css: '.gate-58 { background: linear-gradient(135deg, #F59E0B, #FBBF24); }', python: 'def gate_58(j): return joyful_vitality(j)', json: '{ "gate": 58 }' }, dna: { glyphs: "🌟😊", tags: ["VIT", "JOY"], scientific: "life_force_optimization", spiritual: "divine_joy", philosophical: "vitalistic_correction", biological: "codon_CCT_proline", framework: "human_design_vitality" }, function: { does: "expresses_vitality", affects: ["joy", "improvement"], triggers: ["life_force"], outputs: ["joyful_correction"] } },
+
+        59: { numerical: { gate: 59, hexagram: 59, center: "Sacral", quarter: 1, degrees: [326.25, 331.875], codon: "CGC" }, semantic: { name: "Intimacy", keywords: ["intimacy", "sexuality", "breaking"], description: "Intimacy and breaking down barriers", iching: "Dispersion", archetype: "The Intimate" }, code: { html: '<div class="gate-59">{{intimacy}}</div>', javascript: 'function createIntimacy() { return break.barriers(); }', css: '.gate-59 { background: linear-gradient(135deg, #EC4899, #F472B6); }', python: 'def gate_59(): return sexual_intimacy()', json: '{ "gate": 59 }' }, dna: { glyphs: "💞🔓", tags: ["INT", "SEX"], scientific: "bonding_chemistry", spiritual: "sacred_union", philosophical: "relational_depth", biological: "codon_CGC_arginine", framework: "human_design_intimacy" }, function: { does: "creates_intimacy", affects: ["bonding", "reproduction"], triggers: ["attraction"], outputs: ["deep_connection"] } },
+
+        60: { numerical: { gate: 60, hexagram: 60, center: "Root", quarter: 1, degrees: [331.875, 337.5], codon: "CGA" }, semantic: { name: "Limitation", keywords: ["limitation", "acceptance", "mutation"], description: "Acceptance of limitation and mutation", iching: "Limitation", archetype: "The Acceptor" }, code: { html: '<div class="gate-60">{{limitation}}</div>', javascript: 'function acceptLimits(constraint) { return mutate.within(constraint); }', css: '.gate-60 { background: linear-gradient(135deg, #6B7280, #9CA3AF); }', python: 'def gate_60(c): return accept_limitation(c)', json: '{ "gate": 60 }' }, dna: { glyphs: "🔒🔄", tags: ["LIM", "MUT"], scientific: "constraint_adaptation", spiritual: "acceptance_wisdom", philosophical: "creative_limitation", biological: "codon_CGA_arginine", framework: "human_design_limitation" }, function: { does: "accepts_limitations", affects: ["mutation", "evolution"], triggers: ["constraint"], outputs: ["creative_mutation"] } },
+
+        61: { numerical: { gate: 61, hexagram: 61, center: "Ajna", quarter: 1, degrees: [337.5, 343.125], codon: "CGG" }, semantic: { name: "Inner Truth", keywords: ["mystery", "knowing", "pressure"], description: "Pressure to know inner truth and mystery", iching: "Inner Truth", archetype: "The Mystic" }, code: { html: '<div class="gate-61">{{mystery}}</div>', javascript: 'function knowMystery(pressure) { return inner.truth(pressure); }', css: '.gate-61 { background: linear-gradient(135deg, #6366F1, #818CF8); }', python: 'def gate_61(p): return mystical_knowing(p)', json: '{ "gate": 61 }' }, dna: { glyphs: "🔮🌌", tags: ["MYS", "KNO"], scientific: "pattern_synthesis", spiritual: "mystical_gnosis", philosophical: "inner_knowing", biological: "codon_CGG_arginine", framework: "human_design_mystery" }, function: { does: "knows_mystery", affects: ["understanding", "inspiration"], triggers: ["pressure_to_know"], outputs: ["mystical_insight"] } },
+
+        62: { numerical: { gate: 62, hexagram: 62, center: "Throat", quarter: 1, degrees: [343.125, 348.75], codon: "CGT" }, semantic: { name: "Details", keywords: ["details", "facts", "expression"], description: "Expression of details and facts", iching: "Preponderance of the Small", archetype: "The Detailer" }, code: { html: '<div class="gate-62">{{details}}</div>', javascript: 'function expressDetails(facts) { return organize.and.speak(facts); }', css: '.gate-62 { background: linear-gradient(135deg, #10B981, #34D399); }', python: 'def gate_62(f): return detail_expression(f)', json: '{ "gate": 62 }' }, dna: { glyphs: "📋🔍", tags: ["DET", "FAC"], scientific: "precision_communication", spiritual: "divine_detail", philosophical: "factual_articulation", biological: "codon_CGT_arginine", framework: "human_design_details" }, function: { does: "expresses_details", affects: ["communication", "organization"], triggers: ["need_for_precision"], outputs: ["detailed_expression"] } },
+
+        63: { numerical: { gate: 63, hexagram: 63, center: "Ajna", quarter: 1, degrees: [348.75, 354.375], codon: "CCA" }, semantic: { name: "Doubt", keywords: ["doubt", "logic", "questions"], description: "Logical doubt and questioning", iching: "After Completion", archetype: "The Questioner" }, code: { html: '<div class="gate-63">{{doubt}}</div>', javascript: 'function questionDoubt(logic) { return doubt.to.understand(logic); }', css: '.gate-63 { background: linear-gradient(135deg, #6366F1, #818CF8); }', python: 'def gate_63(l): return logical_doubt(l)', json: '{ "gate": 63 }' }, dna: { glyphs: "❓🧠", tags: ["DOU", "QUE"], scientific: "skeptical_inquiry", spiritual: "productive_doubt", philosophical: "critical_questioning", biological: "codon_CCA_proline", framework: "human_design_doubt" }, function: { does: "questions_logically", affects: ["understanding", "verification"], triggers: ["uncertainty"], outputs: ["clarifying_doubt"] } },
+
+        64: { numerical: { gate: 64, hexagram: 64, center: "Ajna", quarter: 1, degrees: [354.375, 360], codon: "TAC" }, semantic: { name: "Confusion", keywords: ["confusion", "images", "pressure"], description: "Confusion and pressure of images before completion", iching: "Before Completion", archetype: "The Visionary" }, code: { html: '<div class="gate-64">{{confusion}}</div>', javascript: 'function confusedVision(images) { return pressure.before.clarity(images); }', css: '.gate-64 { background: linear-gradient(135deg, #A855F7, #C084FC); }', python: 'def gate_64(i): return confused_vision(i)', json: '{ "gate": 64 }' }, dna: { glyphs: "🌀💫", tags: ["CON", "VIS"], scientific: "pre_resolution_state", spiritual: "visionary_chaos", philosophical: "productive_confusion", biological: "codon_TAC_tyrosine", framework: "human_design_confusion" }, function: { does: "experiences_confusion", affects: ["vision", "breakthrough"], triggers: ["mental_pressure"], outputs: ["visionary_pressure"] } }
+    }
+};
+
+// ============================================================================
+// HELPER FUNCTIONS - Query & Navigate the Matrix
+// ============================================================================
+
+function getGate(gateNumber) {
+    return UNIVERSAL_MATRIX.gates[gateNumber];
+}
+
+function getAllGates() {
+    return Object.values(UNIVERSAL_MATRIX.gates);
+}
+
+function translateDimension(gateNumber, fromDim, toDim) {
+    const gate = getGate(gateNumber);
+    if (!gate) return null;
+    return gate[toDim];
+}
+
+function searchByKeyword(keyword) {
+    const results = [];
+    const lowerKeyword = keyword.toLowerCase();
+    
+    Object.entries(UNIVERSAL_MATRIX.gates).forEach(([num, gate]) => {
+        // Search in semantic layer
+        const semanticMatch = 
+            gate.semantic.name.toLowerCase().includes(lowerKeyword) ||
+            gate.semantic.keywords.some(k => k.toLowerCase().includes(lowerKeyword)) ||
+            gate.semantic.description.toLowerCase().includes(lowerKeyword);
+        
+        // Search in DNA layer
+        const dnaMatch = 
+            gate.dna.tags.some(t => t.toLowerCase().includes(lowerKeyword)) ||
+            gate.dna.scientific.toLowerCase().includes(lowerKeyword) ||
+            gate.dna.spiritual.toLowerCase().includes(lowerKeyword) ||
+            gate.dna.philosophical.toLowerCase().includes(lowerKeyword);
+        
+        if (semanticMatch || dnaMatch) {
+            results.push({ gate: num, data: gate });
+        }
+    });
+    
+    return results;
+}
+
+function findByDNA(tag) {
+    return getAllGates().filter(gate => 
+        gate.dna.tags.includes(tag.toUpperCase())
+    );
+}
+
+function findByCenter(center) {
+    return getAllGates().filter(gate => 
+        gate.numerical.center === center
+    );
+}
+
+function exportMatrixJSON() {
+    return JSON.stringify(UNIVERSAL_MATRIX, null, 2);
+}
+
+// ============================================================================
+// UI FUNCTIONS
+// ============================================================================
+
+function displayGate(gateNumber) {
+    const gate = getGate(gateNumber);
+    if (!gate) {
+        document.getElementById('results').innerHTML = '<p>Gate not found</p>';
+        return;
+    }
+    
+    const html = `
+        <h2>Gate ${gateNumber}: ${gate.semantic.name}</h2>
+        
+        <div class="dimension">
+            <h3><span class="dimension-label">NUMERICAL</span> Measurable State</h3>
+            <p><strong>Hexagram:</strong> ${gate.numerical.hexagram} | 
+               <strong>Center:</strong> ${gate.numerical.center} | 
+               <strong>Quarter:</strong> ${gate.numerical.quarter}</p>
+            <p><strong>Degrees:</strong> ${gate.numerical.degrees[0]}° - ${gate.numerical.degrees[1]}°</p>
+            <p><strong>Codon:</strong> ${gate.numerical.codon}</p>
+        </div>
+        
+        <div class="dimension">
+            <h3><span class="dimension-label">SEMANTIC</span> Meaning Layer</h3>
+            <p><strong>Name:</strong> ${gate.semantic.name}</p>
+            <p><strong>Description:</strong> ${gate.semantic.description}</p>
+            <p><strong>I Ching:</strong> ${gate.semantic.iching}</p>
+            <p><strong>Keywords:</strong> ${gate.semantic.keywords.map(k => `<span class="tag">${k}</span>`).join(' ')}</p>
+        </div>
+        
+        <div class="dimension">
+            <h3><span class="dimension-label">CODE</span> Executable Mechanism</h3>
+            <p><strong>HTML:</strong></p>
+            <div class="code-block">${escapeHtml(gate.code.html)}</div>
+            <p><strong>JavaScript:</strong></p>
+            <div class="code-block">${escapeHtml(gate.code.javascript)}</div>
+            <p><strong>CSS:</strong></p>
+            <div class="code-block">${escapeHtml(gate.code.css)}</div>
+            <p><strong>Python:</strong></p>
+            <div class="code-block">${escapeHtml(gate.code.python)}</div>
+        </div>
+        
+        <div class="dimension">
+            <h3><span class="dimension-label">DNA</span> Symbolic Identity</h3>
+            <p><strong>Glyphs:</strong> ${gate.dna.glyphs}</p>
+            <p><strong>Tags:</strong> ${gate.dna.tags.map(t => `<span class="tag">${t}</span>`).join(' ')}</p>
+            <p><strong>Scientific:</strong> ${gate.dna.scientific}</p>
+            <p><strong>Spiritual:</strong> ${gate.dna.spiritual}</p>
+            <p><strong>Philosophical:</strong> ${gate.dna.philosophical}</p>
+            <p><strong>Biological:</strong> ${gate.dna.biological}</p>
+        </div>
+        
+        <div class="dimension">
+            <h3><span class="dimension-label">FUNCTION</span> Causal Action</h3>
+            <p><strong>Does:</strong> ${gate.function.does}</p>
+            <p><strong>Affects:</strong> ${gate.function.affects.join(', ')}</p>
+            <p><strong>Triggers:</strong> ${gate.function.triggers.join(', ')}</p>
+            <p><strong>Outputs:</strong> ${gate.function.outputs.join(', ')}</p>
+        </div>
+    `;
+    
+    document.getElementById('results').innerHTML = html;
+}
+
+function queryGate() {
+    const gateNum = parseInt(document.getElementById('gateInput').value);
+    if (gateNum >= 1 && gateNum <= 64) {
+        displayGate(gateNum);
+        document.getElementById('grid').innerHTML = '';
+    }
+}
+
+function searchMatrix() {
+    const query = document.getElementById('searchInput').value;
+    const results = searchByKeyword(query);
+    
+    let html = `<h2>Search Results for "${query}"</h2>`;
+    
+    if (results.length === 0) {
+        html += '<p>No results found</p>';
+    } else {
+        results.forEach(result => {
+            html += `
+                <div class="dimension" style="cursor: pointer;" onclick="displayGate(${result.gate})">
+                    <h3>Gate ${result.gate}: ${result.data.semantic.name}</h3>
+                    <p>${result.data.semantic.description}</p>
+                    <p>${result.data.dna.tags.map(t => `<span class="tag">${t}</span>`).join(' ')}</p>
+                </div>
+            `;
+        });
+    }
+    
+    document.getElementById('results').innerHTML = html;
+    document.getElementById('grid').innerHTML = '';
+}
+
+function showAllGates() {
+    const grid = document.getElementById('grid');
+    grid.innerHTML = '';
+    
+    for (let i = 1; i <= 64; i++) {
+        const gate = getGate(i);
+        const cell = document.createElement('div');
+        cell.className = 'gate-cell';
+        cell.innerHTML = `
+            <strong>Gate ${i}</strong><br>
+            ${gate.semantic.name}<br>
+            <small>${gate.dna.glyphs}</small>
+        `;
+        cell.onclick = () => displayGate(i);
+        grid.appendChild(cell);
+    }
+    
+    document.getElementById('results').innerHTML = '<h2>All 64 Gates</h2><p>Click any gate to view details</p>';
+}
+
+function exportMatrix() {
+    const json = exportMatrixJSON();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'consciousness-code-matrix.json';
+    a.click();
+}
+
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+// Initialize with Gate 14 example
+displayGate(14);
+    </script>
+</body>
+</html>
