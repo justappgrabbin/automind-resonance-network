@@ -83,7 +83,7 @@ def structure(chart: dict) -> dict[str, Any]:
         components.append(sorted(component))
     sacral = "Sacral" in defined
     throat = "Throat" in defined
-    motors = {"Heart", "Solar Plexus", "Root"} & defined
+    motors = {"Sacral", "Heart", "Solar Plexus", "Root"} & defined
     motor_throat = any("Throat" in component and motors.intersection(component) for component in components)
     if not defined:
         hd_type = "Reflector"
