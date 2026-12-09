@@ -5,7 +5,7 @@
   "qwen_contribution": "none; native search executed without model weights",
   "remote_inference": "none",
   "browser_observed": {
-    "executed_branches": ["draft", "draft", "improve"],
+    "executed_branches": ["draft", "draft", "hpo"],
     "nodes": 3,
     "valid_solutions": 3,
     "retrieved_papers": 4,
