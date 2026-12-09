@@ -1,0 +1,25 @@
+name: Human Design type regression
+
+on:
+  push:
+    branches:
+      - 'guild/**'
+  pull_request:
+    paths:
+      - 'automind/resonance/human_design.py'
+      - 'tests/test_hd_type_contract.py'
+      - '.github/workflows/hd-type-contract.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  native-structure-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile existing Human Design module and contract tests
+        run: python3 -m py_compile automind/resonance/human_design.py tests/test_hd_type_contract.py
+      - name: Execute the original application's five classification paths
+        run: python3 -m unittest discover -s tests -p 'test_hd_type_contract.py' -v
