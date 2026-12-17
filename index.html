@@ -58,6 +58,32 @@
           <p>Shared gates describe structural overlap in the calculated records. They are not presented as evidence of a relationship.</p>
         </aside>
       </div>
+      <details id="friendSpace" class="resident-inspector" style="margin-top:1rem">
+        <summary><strong>Friend Space</strong> · Invitations and conversations</summary>
+        <p class="form-note">Local resident workspace only. Selecting a resident is not authentication. Do not expose this prototype to other people or the internet.</p>
+        <div class="pod-composer">
+          <label for="fsActor">Act as local resident</label>
+          <select id="fsActor"><option value="">Choose your local resident</option></select>
+          <label for="fsPeer">Connect with</label>
+          <select id="fsPeer"><option value="">Choose a resident</option></select>
+          <div class="pod-form-footer">
+            <button class="primary-action" id="fsInvite" type="button" disabled>Send invitation</button>
+            <button class="text-action" id="fsRefresh" type="button">Refresh</button>
+          </div>
+          <h3>Invitations and friendships</h3>
+          <div id="fsRequests"></div>
+          <h3>Direct conversation</h3>
+          <p id="fsStatus" role="status">Choose a resident to begin.</p>
+          <div id="fsHistory" class="pod-messages" style="max-height:24rem;overflow:auto;overflow-wrap:anywhere"></div>
+          <form id="fsMessageForm" class="pod-message-form" hidden>
+            <label for="fsMessage">Message</label>
+            <textarea id="fsMessage" rows="3" required maxlength="4000"></textarea>
+            <button class="primary-action" type="submit">Send message</button>
+          </form>
+          <p>For group conversations, use the existing Resonance Pods.</p>
+          <button class="text-action" data-view-target="daily" type="button">Open Pods in Daily</button>
+        </div>
+      </details>
     </section>
 
     <section id="ideasView" class="view" aria-labelledby="ideasTitle" hidden>
@@ -472,6 +498,8 @@
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <style>.fs-message-body{display:block;white-space:pre-wrap} #friendSpace summary{cursor:pointer} #friendSpace [hidden]{display:none!important}</style>
   <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/friend-space.js"></script>
 </body>
 </html>
