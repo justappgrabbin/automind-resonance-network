@@ -83,6 +83,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="AutoMind Resonance Network", version="1.6", lifespan=lifespan)
+from .friend_space import router_for as friend_space_router
+app.include_router(friend_space_router(store))
 
 
 class ResidentInput(BaseModel):
